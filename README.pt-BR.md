@@ -49,6 +49,27 @@ evolab top log-compression
 evolab validate 7      # holdout escondido, só para humanos
 ```
 
+## Loop automático
+
+O `evolab evolve` roda o loop inteiro sozinho, usando um agente de programação
+de linha de comando como mutador. A cada geração ele sorteia pais do arquivo,
+pede ao agente um candidato novo (alternando entre *refinar*, *explorar*,
+*combinar* e *simplificar*), avalia no dev e guarda com a linhagem.
+
+```bash
+evolab evolve log-compression --model sonnet -g 50 --workers 3 --max-minutes 60
+evolab top log-compression
+evolab validate 42        # você decide o que passa pelo holdout escondido
+```
+
+- `--agent claude` (o padrão) roda o Claude Code sem nenhuma ferramenta. Qualquer
+  outro agente serve: passe um comando que leia o prompt pela entrada padrão e
+  imprima a resposta.
+- O prompt traz o enunciado, o código, as notas e o feedback dos pais, as falhas
+  recentes e os arquivos de referência que o problema declara em `problem.toml`
+  (`context = [...]`).
+- O holdout nunca é usado: validar os vencedores continua sendo decisão humana.
+
 ## Anti-trapaça
 
 - A avaliação roda em um processo separado, com timeout. No log-compression, `compress` e `decompress` rodam em **processos diferentes**.

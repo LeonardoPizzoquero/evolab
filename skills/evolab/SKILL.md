@@ -30,3 +30,10 @@ to produce many *different* good ideas, not to polish one.
 The user's budget of iterations is reached, or 8 consecutive submissions brought
 no improvement. Then summarize the winning ideas and suggest that the user run
 `evolab validate <id>` on the best candidate.
+
+## Many generations without supervision
+
+For long runs, suggest `evolab evolve <problem> --model sonnet -g 50 --workers 3 --max-minutes 60`
+instead of iterating by hand: it drives a headless agent with the same strategy and stores every
+candidate in the same archive. Afterwards, read `evolab top <problem>` with the user and let them
+decide which candidate to validate on the holdout.

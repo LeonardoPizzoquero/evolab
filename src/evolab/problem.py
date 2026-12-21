@@ -2,7 +2,9 @@
 
 A problem is a directory containing:
 
-    problem.toml   metadata (name, title, direction, timeout_s, summary)
+    problem.toml   metadata (name, title, direction, timeout_s, summary, and an
+                   optional `context` list of reference files, relative to the
+                   problem folder, that `evolab evolve` shows to the agent)
     README.md      the full statement shown to agents
     evaluator.py   defines evaluate(candidate_path, data_dir, split, workdir) -> dict
     baseline.py    a valid reference candidate
@@ -38,10 +40,16 @@ class Problem:
     direction: str  # "maximize" or "minimize"
     timeout_s: float
     path: Path
+    context_files: tuple[str, ...] = ()
 
     @property
     def statement(self) -> str:
         return (self.path / "README.md").read_text(encoding="utf-8")
+
+    @property
+    def context(self) -> dict[str, str]:
+        """Reference files declared in problem.toml (for example, the library a candidate may import)."""
+        return {name: (self.path / name).read_text(encoding="utf-8") for name in self.context_files}
 
     @property
     def baseline_code(self) -> str:
@@ -96,6 +104,7 @@ def _load(path: Path) -> Problem:
         direction=direction,
         timeout_s=float(meta.get("timeout_s", 120)),
         path=path.resolve(),
+        context_files=tuple(meta.get("context", ())),
     )
 
 

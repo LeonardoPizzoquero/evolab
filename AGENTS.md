@@ -42,6 +42,7 @@ with Python 3.11 and 3.13.
 | `src/evolab/problem.py` | problem discovery (`problem.toml`, `EVOLAB_PROBLEMS`), data preparation |
 | `src/evolab/runner.py`, `_harness.py` | runs a problem's evaluator in an isolated subprocess with a timeout |
 | `src/evolab/archive.py` | SQLite archive: dedup by code hash, leaderboard, parent sampling, holdout scores |
+| `src/evolab/evolve.py` | autonomous loop: prompt building, agent command, candidate extraction, parallel generations |
 | `src/evolab/cli.py` | CLI; every command supports `--json` |
 | `src/evolab/mcp_server.py` | MCP tools (MCP Python SDK v2, `MCPServer`, structured output) |
 | `src/evolab/problems/<name>/` | built-in problems: `problem.toml`, `README.md`, `evaluator.py`, `baseline.py`, `prepare.py` |
@@ -52,7 +53,9 @@ with Python 3.11 and 3.13.
 ## Conventions
 
 - **English only**: identifiers, comments, docstrings, docs (except `README.pt-BR.md`) and commit messages.
-- **Never expose the holdout split through MCP.** Agents optimize on dev; humans validate.
+- **Never expose the holdout split through MCP or `evolve`.** Agents optimize on dev; humans validate.
+- **Feedback may reach remote agents**: evaluators must not echo instance data (problem
+  `context` files and feedback go into `evolve` prompts).
 - **Evaluators fail closed**: any error means `valid: false`, never a score.
 - **Every problem ships cheating tests**: candidates that must be rejected.
 - **Core stays stdlib-only.** `mcp` is an optional extra imported lazily by the CLI.

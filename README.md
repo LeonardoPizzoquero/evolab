@@ -88,6 +88,28 @@ evolab top log-compression
 evolab validate 7                                # hidden holdout, for humans
 ```
 
+## Run the loop autonomously
+
+`evolab evolve` runs the whole loop by itself, with a command-line coding agent
+as the mutator. Each generation samples parents from the archive, asks the agent
+for one new candidate (rotating between *refine*, *explore*, *combine* and
+*simplify*), evaluates it on dev and stores it with its lineage.
+
+```bash
+evolab evolve log-compression --model sonnet -g 50 --workers 3 --max-minutes 60
+evolab top log-compression
+evolab validate 42        # you decide what survives the hidden holdout
+```
+
+- `--agent claude` (the default) runs headless Claude Code with every tool
+  disabled. Any other agent works: pass a command that reads the prompt on stdin
+  and prints the reply, e.g. `--agent "my-agent --fast"`.
+- The prompt holds the statement, the parents' code, scores and feedback, recent
+  failures, and the reference files a problem declares in `problem.toml`
+  (`context = [...]`), such as the library candidates may import.
+- The holdout is never touched: validating winners stays a human decision.
+- `--json` prints one JSON line per generation, then a summary.
+
 ## Anti-cheating design
 
 Agents *will* exploit a weak evaluator, so every problem must defend itself:
@@ -111,7 +133,6 @@ folders. See [docs/writing-a-problem.md](docs/writing-a-problem.md).
 
 Problems coming next, each with a real-world payoff:
 
-- `entity-resolution-br`: deduplication of Brazilian names, addresses and CPF/CNPJ records
 - `lean-proof-repair`: fix Lean proofs broken by Mathlib updates
 - `test-case-reduction`: delta debugging with fewer oracle calls
 
