@@ -76,9 +76,12 @@ class Archive:
     def __init__(self, path: Path | None = None):
         self.path = path or home() / "archive.db"
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.path)
+        self.db = sqlite3.connect(self.path, timeout=60)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+
+    def close(self) -> None:
+        self.db.close()
 
     def _row(self, r: sqlite3.Row) -> Candidate:
         return Candidate(
@@ -162,6 +165,14 @@ class Archive:
             "SELECT COUNT(*) n, SUM(valid) v FROM candidates WHERE problem=?", (problem.name,)
         ).fetchone()
         return {"submitted": r["n"] or 0, "valid": r["v"] or 0}
+
+    def recent_failures(self, problem: Problem, n: int = 3) -> list[Candidate]:
+        """The latest invalid candidates, so a mutator can avoid repeating their mistakes."""
+        rows = self.db.execute(
+            "SELECT * FROM candidates WHERE problem=? AND valid=0 ORDER BY id DESC LIMIT ?",
+            (problem.name, n),
+        ).fetchall()
+        return [self._row(r) for r in rows]
 
     def sample_parents(self, problem: Problem, k: int = 3, seed: int | None = None) -> list[Candidate]:
         """Exploit + explore: the best candidate, then random picks from the top 20

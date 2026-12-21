@@ -65,7 +65,9 @@ def toy_problem(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Problem:
         (toy / "data" / split / "offset.txt").write_text(str(offset))
     (toy / "problem.toml").write_text(
         'name = "toy"\ntitle = "Toy"\nsummary = "maximize f(3)"\ndirection = "maximize"\ntimeout_s = 5\n'
+        'context = ["helpers.py"]\n'
     )
+    (toy / "helpers.py").write_text("def double(x):\n    return 2 * x\n")
     (toy / "README.md").write_text("# toy\nDefine f(x).\n")
     (toy / "evaluator.py").write_text(TOY_EVALUATOR)
     (toy / "baseline.py").write_text("def f(x):\n    return x\n")

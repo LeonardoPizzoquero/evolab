@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from evolab.archive import Archive
+from evolab.evolve import EvolveConfig, Generation, evolve, resolve_agent
 from evolab.problem import find_problem, list_problems
 from evolab.runner import evaluate
 
@@ -95,6 +96,59 @@ def cmd_validate(args: argparse.Namespace) -> int:
     return 0 if result.valid else 1
 
 
+def cmd_evolve(args: argparse.Namespace) -> int:
+    problem = find_problem(args.problem)
+    agent = resolve_agent(args.agent)
+    if args.model:
+        agent += ["--model", args.model]
+    config = EvolveConfig(
+        agent=agent,
+        generations=args.generations,
+        parents=args.parents,
+        workers=args.workers,
+        agent_timeout_s=args.agent_timeout,
+        max_minutes=args.max_minutes,
+        seed=args.seed,
+        author=args.author,
+    )
+
+    def report(gen: Generation) -> None:
+        if args.json:
+            print(json.dumps(gen.to_dict(), ensure_ascii=False), flush=True)
+            return
+        if gen.error:
+            outcome = f"agent error: {gen.error}"
+        else:
+            outcome = f"#{gen.candidate_id} valid={gen.valid} score={gen.score}"
+            outcome += " (duplicate)" if gen.cached else ""
+            outcome += "  NEW BEST" if gen.is_best else ""
+        print(f"gen {gen.index:>4} [{gen.mutation:<8}] {outcome}  {gen.seconds:.0f}s  {gen.note}", flush=True)
+
+    generations = evolve(problem, config, on_generation=report)
+    archive = Archive()
+    best = archive.top(problem, 1)
+    archive.close()
+    new_bests = [g.candidate_id for g in generations if g.is_best]
+    valid = sum(g.valid for g in generations)
+    errors = sum(bool(g.error) for g in generations)
+    if args.json:
+        summary = {
+            "generations": len(generations),
+            "valid": valid,
+            "new_bests": new_bests,
+            "agent_errors": errors,
+            "best": best[0].summary() if best else None,
+        }
+        print(json.dumps({"summary": summary}, ensure_ascii=False))
+    else:
+        top = f"#{best[0].id} score={best[0].score}" if best else "-"
+        print(
+            f"done: {len(generations)} generations, {valid} valid, {len(new_bests)} new bests, "
+            f"{errors} agent errors; best {top} (validate it with: evolab validate <id>)"
+        )
+    return 0
+
+
 def cmd_mcp(args: argparse.Namespace) -> int:
     from evolab.mcp_server import run  # noqa: PLC0415 - mcp is an optional dependency
 
@@ -135,6 +189,21 @@ def build_parser() -> argparse.ArgumentParser:
     command("get", cmd_get, "print a candidate's code").add_argument("id", type=int)
     validate = command("validate", cmd_validate, "score a stored candidate on the hidden holdout split")
     validate.add_argument("id", type=int)
+    p = command("evolve", cmd_evolve, "run the loop autonomously, with a coding agent as the mutator")
+    p.add_argument("problem")
+    p.add_argument(
+        "--agent",
+        default="claude",
+        help="preset name (claude) or a command that reads the prompt on stdin and prints the reply",
+    )
+    p.add_argument("--model", default=None, help="appended as --model to the agent command (e.g. sonnet)")
+    p.add_argument("-g", "--generations", type=int, default=10)
+    p.add_argument("--parents", type=int, default=3)
+    p.add_argument("--workers", type=int, default=1, help="generations run in parallel")
+    p.add_argument("--agent-timeout", type=float, default=900.0, help="seconds per agent call")
+    p.add_argument("--max-minutes", type=float, default=None, help="stop starting generations after this")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--author", default="evolve")
     command("mcp", cmd_mcp, "run the MCP server over stdio")
     return parser
 

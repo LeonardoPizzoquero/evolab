@@ -5,7 +5,8 @@ folder listed in `EVOLAB_PROBLEMS`.
 
 ```
 my-problem/
-  problem.toml    name, title, summary, direction ("maximize"|"minimize"), timeout_s
+  problem.toml    name, title, summary, direction ("maximize"|"minimize"), timeout_s,
+                  context (optional: reference files shown to agents by `evolab evolve`)
   README.md       the statement agents read: contract, rules, scoring, hints
   evaluator.py    def evaluate(candidate_path, data_dir, split, workdir) -> dict
   baseline.py     a valid reference candidate (the best known human approach, not a strawman)
