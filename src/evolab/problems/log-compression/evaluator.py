@@ -20,6 +20,7 @@ import subprocess
 import sys
 import zlib
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).parent
 WORKER = HERE / "codec_worker.py"
@@ -28,116 +29,149 @@ MIN_COMPRESS_MBPS = 0.25
 MIN_DECOMPRESS_MBPS = 1.0
 
 ALLOWED_IMPORTS = {
-    "zlib", "lzma", "bz2", "struct", "re", "collections", "itertools", "heapq", "math",
-    "array", "functools", "operator", "json", "typing", "dataclasses", "bisect", "string",
-    "base64", "binascii", "enum", "datetime", "__future__",
-}
-BANNED_NAMES = {"open", "exec", "eval", "compile", "__import__", "globals", "locals", "vars",
-                "__builtins__", "breakpoint", "input", "memoryview_hack"}
-BANNED_ATTRS = {"open", "FileIO", "system", "popen", "load_module", "exec_module"}
+    "zlib", "lzma", "bz2", "struct", "re", "collections", "itertools", "heapq", "math", "array",
+    "functools", "operator", "json", "typing", "dataclasses", "bisect", "string", "base64",
+    "binascii", "enum", "datetime", "__future__",
+}  # fmt: skip
+BANNED_NAMES = {
+    "open", "exec", "eval", "compile", "__import__", "globals", "locals", "vars", "__builtins__",
+    "breakpoint", "input",
+}  # fmt: skip
+BANNED_ATTRIBUTES = {"open", "FileIO", "system", "popen", "load_module", "exec_module"}
+ALLOWED_DUNDERS = {"__init__", "__name__"}
+WORKER_TIMEOUT_S = 150
 
 
 def static_check(source: str) -> str | None:
+    """Return why the candidate source is rejected, or None if it passes."""
     try:
         tree = ast.parse(source)
-    except SyntaxError as e:
-        return f"syntax error: {e}"
+    except SyntaxError as exc:
+        return f"syntax error: {exc}"
     for node in ast.walk(tree):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            mods = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
-            for m in mods:
-                if m.split(".")[0] not in ALLOWED_IMPORTS:
-                    return f"import of {m!r} is not allowed (allowed: {', '.join(sorted(ALLOWED_IMPORTS))})"
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            modules = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+            for module in modules:
+                if module.split(".")[0] not in ALLOWED_IMPORTS:
+                    allowed = ", ".join(sorted(ALLOWED_IMPORTS))
+                    return f"import of {module!r} is not allowed (allowed: {allowed})"
         elif isinstance(node, ast.Name) and node.id in BANNED_NAMES:
             return f"use of {node.id!r} is not allowed"
         elif isinstance(node, ast.Attribute):
-            a = node.attr
-            if a in BANNED_ATTRS or (a.startswith("__") and a.endswith("__") and a not in {"__init__", "__name__"}):
-                return f"attribute access {a!r} is not allowed"
-    names = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
-    missing = {"compress", "decompress"} - names
+            attr = node.attr
+            is_dunder = attr.startswith("__") and attr.endswith("__")
+            if attr in BANNED_ATTRIBUTES or (is_dunder and attr not in ALLOWED_DUNDERS):
+                return f"attribute access {attr!r} is not allowed"
+    defined = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+    missing = {"compress", "decompress"} - defined
     if missing:
         return f"missing top-level function(s): {', '.join(sorted(missing))}"
     return None
 
 
-def _run(mode: str, candidate: str, in_dir: Path, out_dir: Path, cwd: Path) -> tuple[dict | None, str]:
+def _run_side(
+    mode: str, candidate: str, in_dir: Path, out_dir: Path, cwd: Path
+) -> tuple[dict[str, float] | None, str]:
+    """Run compress or decompress over a folder in its own process; return per-file seconds."""
     cwd.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(
         [sys.executable, "-I", str(WORKER), mode, candidate, str(in_dir), str(out_dir)],
-        capture_output=True, text=True, cwd=cwd, timeout=150,
+        capture_output=True,
+        text=True,
+        cwd=cwd,
+        timeout=WORKER_TIMEOUT_S,
+        check=False,
     )
     for line in proc.stdout.splitlines():
         if line.startswith("TIMES "):
-            return json.loads(line[6:]), ""
+            return json.loads(line.removeprefix("TIMES ")), ""
     return None, f"{mode}() crashed:\n{proc.stderr[-1500:]}"
 
 
-def _reference(data_dir: Path, split: str) -> dict:
+def _reference_sizes(data_dir: Path, split: str) -> dict[str, int]:
     """Per-file compressed size with xz -9e, cached (trusted code, runs in-process)."""
     cache = data_dir / f"reference_{split}.json"
     if cache.exists():
-        return json.loads(cache.read_text())
-    ref = {}
-    for f in sorted((data_dir / split).iterdir()):
-        ref[f.name] = len(lzma.compress(f.read_bytes(), preset=9 | lzma.PRESET_EXTREME))
-    cache.write_text(json.dumps(ref))
-    return ref
-
-
-def evaluate(candidate: str, data_dir: str, split: str, workdir: str) -> dict:
-    data_dir, work = Path(data_dir), Path(workdir)
-    source = Path(candidate).read_text(encoding="utf-8")
-    problem = static_check(source)
-    if problem:
-        return {"valid": False, "feedback": f"static check failed: {problem}"}
-
-    in_dir = data_dir / split
-    comp_dir, rest_dir = work / "compressed", work / "restored"
-    t_c, err = _run("compress", candidate, in_dir, comp_dir, work / "cwd_c")
-    if t_c is None:
-        return {"valid": False, "feedback": err}
-    t_d, err = _run("decompress", candidate, comp_dir, rest_dir, work / "cwd_d")
-    if t_d is None:
-        return {"valid": False, "feedback": err}
-
-    ref = _reference(data_dir, split)
-    per_file, tot_orig, tot_comp = {}, 0, 0
-    for f in sorted(in_dir.iterdir()):
-        orig = f.read_bytes()
-        comp = (comp_dir / f.name).read_bytes()
-        if (rest_dir / f.name).read_bytes() != orig:
-            return {"valid": False, "feedback": f"round-trip mismatch on {f.name}: decompress(compress(x)) != x"}
-        mb = len(orig) / 1e6
-        per_file[f.name] = {
-            "bytes": len(orig),
-            "compressed": len(comp),
-            "ratio": round(len(orig) / max(1, len(comp)), 4),
-            "xz9e_ratio": round(len(orig) / ref[f.name], 4),
-            "compress_mbps": round(mb / max(t_c[f.name], 1e-9), 2),
-            "decompress_mbps": round(mb / max(t_d[f.name], 1e-9), 2),
-        }
-        tot_orig += len(orig)
-        tot_comp += len(comp)
-
-    total_mb = tot_orig / 1e6
-    c_mbps = total_mb / max(sum(t_c.values()), 1e-9)
-    d_mbps = total_mb / max(sum(t_d.values()), 1e-9)
-    code_size = len(zlib.compress(source.encode(), 9))
-    score = tot_orig / (tot_comp + code_size)
-    ref_score = tot_orig / sum(ref.values())
-    metrics = {
-        "files": per_file, "total_bytes": tot_orig, "total_compressed": tot_comp,
-        "code_bytes_zlib": code_size, "compress_mbps": round(c_mbps, 2),
-        "decompress_mbps": round(d_mbps, 2), "xz9e_score": round(ref_score, 4),
-        "vs_xz9e_pct": round(100 * (score / ref_score - 1), 2),
+        sizes: dict[str, int] = json.loads(cache.read_text())
+        return sizes
+    sizes = {
+        path.name: len(lzma.compress(path.read_bytes(), preset=9 | lzma.PRESET_EXTREME))
+        for path in sorted((data_dir / split).iterdir())
     }
-    if c_mbps < MIN_COMPRESS_MBPS or d_mbps < MIN_DECOMPRESS_MBPS:
-        return {"valid": False, "metrics": metrics,
-                "feedback": f"too slow: compress {c_mbps:.2f} MB/s (min {MIN_COMPRESS_MBPS}), "
-                            f"decompress {d_mbps:.2f} MB/s (min {MIN_DECOMPRESS_MBPS})"}
-    lines = [f"score {score:.4f} ({metrics['vs_xz9e_pct']:+.2f}% vs xz -9e at {ref_score:.4f}); "
-             f"code costs {code_size} bytes; speed {c_mbps:.1f}/{d_mbps:.1f} MB/s"]
-    for name, m in per_file.items():
-        lines.append(f"  {name:<14} ratio {m['ratio']:>8.3f}  (xz -9e {m['xz9e_ratio']:.3f})")
+    cache.write_text(json.dumps(sizes))
+    return sizes
+
+
+def evaluate(candidate: str, data_dir: str, split: str, workdir: str) -> dict[str, Any]:
+    data_path, work = Path(data_dir), Path(workdir)
+    source = Path(candidate).read_text(encoding="utf-8")
+    rejection = static_check(source)
+    if rejection:
+        return {"valid": False, "feedback": f"static check failed: {rejection}"}
+
+    input_dir = data_path / split
+    compressed_dir, restored_dir = work / "compressed", work / "restored"
+    compress_times, error = _run_side("compress", candidate, input_dir, compressed_dir, work / "cwd_compress")
+    if compress_times is None:
+        return {"valid": False, "feedback": error}
+    decompress_times, error = _run_side(
+        "decompress", candidate, compressed_dir, restored_dir, work / "cwd_decompress"
+    )
+    if decompress_times is None:
+        return {"valid": False, "feedback": error}
+
+    reference = _reference_sizes(data_path, split)
+    per_file: dict[str, dict[str, Any]] = {}
+    total_original = total_compressed = 0
+    for path in sorted(input_dir.iterdir()):
+        original = path.read_bytes()
+        compressed = (compressed_dir / path.name).read_bytes()
+        if (restored_dir / path.name).read_bytes() != original:
+            return {
+                "valid": False,
+                "feedback": f"round-trip mismatch on {path.name}: decompress(compress(x)) != x",
+            }
+        megabytes = len(original) / 1e6
+        per_file[path.name] = {
+            "bytes": len(original),
+            "compressed": len(compressed),
+            "ratio": round(len(original) / max(1, len(compressed)), 4),
+            "xz9e_ratio": round(len(original) / reference[path.name], 4),
+            "compress_mbps": round(megabytes / max(compress_times[path.name], 1e-9), 2),
+            "decompress_mbps": round(megabytes / max(decompress_times[path.name], 1e-9), 2),
+        }
+        total_original += len(original)
+        total_compressed += len(compressed)
+
+    total_mb = total_original / 1e6
+    compress_mbps = total_mb / max(sum(compress_times.values()), 1e-9)
+    decompress_mbps = total_mb / max(sum(decompress_times.values()), 1e-9)
+    code_size = len(zlib.compress(source.encode(), 9))
+    score = total_original / (total_compressed + code_size)
+    reference_score = total_original / sum(reference.values())
+    metrics = {
+        "files": per_file,
+        "total_bytes": total_original,
+        "total_compressed": total_compressed,
+        "code_bytes_zlib": code_size,
+        "compress_mbps": round(compress_mbps, 2),
+        "decompress_mbps": round(decompress_mbps, 2),
+        "xz9e_score": round(reference_score, 4),
+        "vs_xz9e_pct": round(100 * (score / reference_score - 1), 2),
+    }
+    if compress_mbps < MIN_COMPRESS_MBPS or decompress_mbps < MIN_DECOMPRESS_MBPS:
+        return {
+            "valid": False,
+            "metrics": metrics,
+            "feedback": f"too slow: compress {compress_mbps:.2f} MB/s (min {MIN_COMPRESS_MBPS}), "
+            f"decompress {decompress_mbps:.2f} MB/s (min {MIN_DECOMPRESS_MBPS})",
+        }
+    lines = [
+        f"score {score:.4f} ({metrics['vs_xz9e_pct']:+.2f}% vs xz -9e at {reference_score:.4f}); "
+        f"code costs {code_size} bytes; speed {compress_mbps:.1f}/{decompress_mbps:.1f} MB/s"
+    ]
+    lines += [
+        f"  {name:<14} ratio {m['ratio']:>8.3f}  (xz -9e {m['xz9e_ratio']:.3f})"
+        for name, m in per_file.items()
+    ]
     return {"valid": True, "score": round(score, 6), "metrics": metrics, "feedback": "\n".join(lines)}

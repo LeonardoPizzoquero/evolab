@@ -13,6 +13,8 @@ import traceback
 def main() -> None:
     evaluator_path, candidate, data_dir, split, workdir = sys.argv[1:6]
     spec = importlib.util.spec_from_file_location("evolab_evaluator", evaluator_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load evaluator {evaluator_path}")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     try:

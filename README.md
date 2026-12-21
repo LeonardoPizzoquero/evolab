@@ -1,5 +1,7 @@
 # evolab
 
+[![ci](https://github.com/LeonardoPizzoquero/evolab/actions/workflows/ci.yml/badge.svg)](https://github.com/LeonardoPizzoquero/evolab/actions/workflows/ci.yml)
+
 **An algorithm-evolution arena where *any* AI agent is the mutator.**
 
 [Português](README.pt-BR.md)
@@ -30,9 +32,9 @@ Python standard library only. The score counts the size of the code too
 
 | Candidate | Idea | dev | holdout | vs `xz -9e` (holdout) |
 |---|---|---|---|---|
-| baseline | LZMA2, `xz -9e` settings | 12.687 | 11.136 | +0.00% |
-| [lzma_tuned](examples/log-compression/lzma_tuned.py) | text-friendly LZMA2 params (pb=0, lp=0), best of 4 | 12.757 | – | – |
-| [prefix_streams](examples/log-compression/prefix_streams.py) | shared prefix with previous line + 2 separate streams | **13.547** | **11.972** | **+7.51%** |
+| baseline | LZMA2, `xz -9e` settings | 12.686 | 11.136 | +0.00% |
+| [lzma_tuned](examples/log-compression/lzma_tuned.py) | text-friendly LZMA2 params (pb=0, lp=0), best of 4 | 12.751 | 11.196 | +0.53% |
+| [prefix_streams](examples/log-compression/prefix_streams.py) | shared prefix with previous line + 2 separate streams | **13.541** | **11.969** | **+7.48%** |
 
 The holdout includes a log format (syslog) that never appears in dev. The
 prefix transform still gains 9% on it, so it generalizes and did not just
@@ -109,10 +111,19 @@ folders. See [docs/writing-a-problem.md](docs/writing-a-problem.md).
 
 Problems coming next, each with a real-world payoff:
 
-- `cutting-stock`: cutting plans that waste less for small factories (furniture, metal, glass)
 - `entity-resolution-br`: deduplication of Brazilian names, addresses and CPF/CNPJ records
 - `lean-proof-repair`: fix Lean proofs broken by Mathlib updates
 - `test-case-reduction`: delta debugging with fewer oracle calls
+
+## Used by
+
+- [kerfplan](https://github.com/LeonardoPizzoquero/kerfplan): cutting plans for small shops. Its
+  default solver came out of the `cutting-stock-1d` problem, which ships in that repository
+  (point `EVOLAB_PROBLEMS` at its `evolab/` folder).
+
+## Contributing
+
+See [AGENTS.md](AGENTS.md) for setup, checks and conventions. It applies to humans too.
 
 ## License
 

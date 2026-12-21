@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import shutil
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,8 +62,9 @@ class Problem:
         prep = self.path / "prepare.py"
         if prep.exists():
             spec = importlib.util.spec_from_file_location(f"evolab_prepare_{self.name}", prep)
+            if spec is None or spec.loader is None:
+                raise ImportError(f"cannot load {prep}")
             mod = importlib.util.module_from_spec(spec)
-            assert spec.loader is not None
             spec.loader.exec_module(mod)
             self.data_dir.mkdir(parents=True, exist_ok=True)
             mod.prepare(self.data_dir)
@@ -70,8 +72,6 @@ class Problem:
             src = self.path / "data"
             if not src.exists():
                 raise FileNotFoundError(f"problem {self.name!r} has neither prepare.py nor data/")
-            import shutil
-
             shutil.copytree(src, self.data_dir, dirs_exist_ok=True)
         marker.write_text("ok", encoding="utf-8")
         return self.data_dir

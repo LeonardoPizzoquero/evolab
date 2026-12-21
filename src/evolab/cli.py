@@ -5,14 +5,18 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Any
 
 from evolab.archive import Archive
 from evolab.problem import find_problem, list_problems
 from evolab.runner import evaluate
 
+Handler = Callable[[argparse.Namespace], int]
 
-def _out(args, data, text: str) -> None:
+
+def _emit(args: argparse.Namespace, data: Any, text: str) -> None:
     print(json.dumps(data, indent=2, ensure_ascii=False) if args.json else text)
 
 
@@ -20,75 +24,79 @@ def _read_code(path: str) -> str:
     return sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
 
 
-def cmd_problems(args) -> int:
-    ps = list_problems()
-    data = [{"name": p.name, "title": p.title, "direction": p.direction, "summary": p.summary} for p in ps]
-    text = "\n".join(f"{p.name:<24} {p.title}  ({p.direction})" for p in ps)
-    _out(args, data, text)
+def cmd_problems(args: argparse.Namespace) -> int:
+    problems = list_problems()
+    data = [
+        {"name": p.name, "title": p.title, "direction": p.direction, "summary": p.summary} for p in problems
+    ]
+    text = "\n".join(f"{p.name:<24} {p.title}  ({p.direction})" for p in problems)
+    _emit(args, data, text)
     return 0
 
 
-def cmd_show(args) -> int:
-    p = find_problem(args.problem)
-    if args.json:
-        _out(args, {"name": p.name, "statement": p.statement, "baseline": p.baseline_code}, "")
-    else:
-        print(p.statement)
+def cmd_show(args: argparse.Namespace) -> int:
+    problem = find_problem(args.problem)
+    data = {"name": problem.name, "statement": problem.statement, "baseline": problem.baseline_code}
+    _emit(args, data, problem.statement)
     return 0
 
 
-def cmd_eval(args) -> int:
-    p = find_problem(args.problem)
-    res = evaluate(p, _read_code(args.file), args.split)
-    text = f"valid={res.valid} score={res.score}\n{res.feedback}"
-    _out(args, res.to_dict(), text)
-    return 0 if res.valid else 1
+def cmd_eval(args: argparse.Namespace) -> int:
+    result = evaluate(find_problem(args.problem), _read_code(args.file), args.split)
+    _emit(args, result.to_dict(), f"valid={result.valid} score={result.score}\n{result.feedback}")
+    return 0 if result.valid else 1
 
 
-def cmd_submit(args) -> int:
-    p = find_problem(args.problem)
-    arch = Archive()
-    cand, cached = arch.submit(p, _read_code(args.file), args.parent, args.author, args.note)
-    best = arch.top(p, 1)
-    data = {**cand.summary(), "feedback": cand.feedback, "metrics": cand.metrics,
-            "cached": cached, "is_best": bool(best and best[0].id == cand.id)}
-    text = (f"#{cand.id} valid={cand.valid} score={cand.score}"
-            f"{' (already in archive)' if cached else ''}{'  NEW BEST' if data['is_best'] else ''}\n"
-            f"{cand.feedback}")
-    _out(args, data, text)
-    return 0 if cand.valid else 1
+def cmd_submit(args: argparse.Namespace) -> int:
+    problem = find_problem(args.problem)
+    archive = Archive()
+    candidate, cached = archive.submit(problem, _read_code(args.file), args.parent, args.author, args.note)
+    best = archive.top(problem, 1)
+    is_best = bool(best and best[0].id == candidate.id)
+    data = {
+        **candidate.summary(),
+        "feedback": candidate.feedback,
+        "metrics": candidate.metrics,
+        "cached": cached,
+        "is_best": is_best,
+    }
+    flags = (" (already in archive)" if cached else "") + ("  NEW BEST" if is_best else "")
+    _emit(
+        args,
+        data,
+        f"#{candidate.id} valid={candidate.valid} score={candidate.score}{flags}\n{candidate.feedback}",
+    )
+    return 0 if candidate.valid else 1
 
 
-def cmd_top(args) -> int:
-    p = find_problem(args.problem)
-    arch = Archive()
-    cands = arch.top(p, args.n)
-    data = {"stats": arch.stats(p), "top": [c.summary() for c in cands]}
+def cmd_top(args: argparse.Namespace) -> int:
+    problem = find_problem(args.problem)
+    archive = Archive()
+    candidates = archive.top(problem, args.n)
     rows = [f"{'id':>5} {'score':>10} {'holdout':>10}  author / note"]
-    for c in cands:
-        ho = f"{c.holdout:.4f}" if c.holdout is not None else "-"
-        rows.append(f"{c.id:>5} {c.score:>10.4f} {ho:>10}  {c.author} / {c.note}")
-    _out(args, data, "\n".join(rows))
+    for c in candidates:
+        holdout = f"{c.holdout:.4f}" if c.holdout is not None else "-"
+        rows.append(f"{c.id:>5} {c.score or 0:>10.4f} {holdout:>10}  {c.author} / {c.note}")
+    _emit(args, {"stats": archive.stats(problem), "top": [c.summary() for c in candidates]}, "\n".join(rows))
     return 0
 
 
-def cmd_get(args) -> int:
+def cmd_get(args: argparse.Namespace) -> int:
     c = Archive().get(args.id)
-    _out(args, {**c.summary(), "code": c.code, "metrics": c.metrics, "feedback": c.feedback}, c.code)
+    _emit(args, {**c.summary(), "code": c.code, "metrics": c.metrics, "feedback": c.feedback}, c.code)
     return 0
 
 
-def cmd_validate(args) -> int:
-    arch = Archive()
-    c = arch.get(args.id)
-    p = find_problem(c.problem)
-    res = arch.validate_holdout(p, args.id)
-    _out(args, res.to_dict(), f"holdout: valid={res.valid} score={res.score}\n{res.feedback}")
-    return 0 if res.valid else 1
+def cmd_validate(args: argparse.Namespace) -> int:
+    archive = Archive()
+    problem = find_problem(archive.get(args.id).problem)
+    result = archive.validate_holdout(problem, args.id)
+    _emit(args, result.to_dict(), f"holdout: valid={result.valid} score={result.score}\n{result.feedback}")
+    return 0 if result.valid else 1
 
 
-def cmd_mcp(args) -> int:
-    from evolab.mcp_server import run
+def cmd_mcp(args: argparse.Namespace) -> int:
+    from evolab.mcp_server import run  # noqa: PLC0415 - mcp is an optional dependency
 
     run()
     return 0
@@ -97,58 +105,47 @@ def cmd_mcp(args) -> int:
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--json", action="store_true", help="machine-readable output")
-    ap = argparse.ArgumentParser(prog="evolab", description=__doc__)
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    _add = sub.add_parser
+    parser = argparse.ArgumentParser(prog="evolab", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
 
-    def add_parser(name, **kw):
-        return _add(name, parents=[common], **kw)
+    def command(name: str, handler: Handler, help_text: str) -> argparse.ArgumentParser:
+        p = sub.add_parser(name, parents=[common], help=help_text)
+        p.set_defaults(handler=handler)
+        return p
 
-    sub.add_parser = add_parser
+    command("problems", cmd_problems, "list problems")
+    command("show", cmd_show, "print a problem statement").add_argument("problem")
 
-    sub.add_parser("problems", help="list problems").set_defaults(fn=cmd_problems)
+    p = command("eval", cmd_eval, "evaluate a file without saving it")
+    p.add_argument("problem")
+    p.add_argument("file", help="candidate .py file, or - for stdin")
+    p.add_argument("--split", default="dev", choices=["dev", "holdout"])
 
-    s = sub.add_parser("show", help="print a problem statement")
-    s.add_argument("problem")
-    s.set_defaults(fn=cmd_show)
+    p = command("submit", cmd_submit, "evaluate on dev and store in the archive")
+    p.add_argument("problem")
+    p.add_argument("file", help="candidate .py file, or - for stdin")
+    p.add_argument("--parent", type=int, default=None)
+    p.add_argument("--author", default="human")
+    p.add_argument("--note", default="")
 
-    s = sub.add_parser("eval", help="evaluate a file without saving it")
-    s.add_argument("problem")
-    s.add_argument("file", help="candidate .py file, or - for stdin")
-    s.add_argument("--split", default="dev", choices=["dev", "holdout"])
-    s.set_defaults(fn=cmd_eval)
+    p = command("top", cmd_top, "leaderboard")
+    p.add_argument("problem")
+    p.add_argument("-n", type=int, default=10)
 
-    s = sub.add_parser("submit", help="evaluate on dev and store in the archive")
-    s.add_argument("problem")
-    s.add_argument("file", help="candidate .py file, or - for stdin")
-    s.add_argument("--parent", type=int, default=None)
-    s.add_argument("--author", default="human")
-    s.add_argument("--note", default="")
-    s.set_defaults(fn=cmd_submit)
-
-    s = sub.add_parser("top", help="leaderboard")
-    s.add_argument("problem")
-    s.add_argument("-n", type=int, default=10)
-    s.set_defaults(fn=cmd_top)
-
-    s = sub.add_parser("get", help="print a candidate's code")
-    s.add_argument("id", type=int)
-    s.set_defaults(fn=cmd_get)
-
-    s = sub.add_parser("validate", help="score a stored candidate on the hidden holdout split")
-    s.add_argument("id", type=int)
-    s.set_defaults(fn=cmd_validate)
-
-    sub.add_parser("mcp", help="run the MCP server (stdio)").set_defaults(fn=cmd_mcp)
-    return ap
+    command("get", cmd_get, "print a candidate's code").add_argument("id", type=int)
+    validate = command("validate", cmd_validate, "score a stored candidate on the hidden holdout split")
+    validate.add_argument("id", type=int)
+    command("mcp", cmd_mcp, "run the MCP server over stdio")
+    return parser
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    handler: Handler = args.handler
     try:
-        return args.fn(args)
-    except KeyError as e:
-        print(f"error: {e.args[0]}", file=sys.stderr)
+        return handler(args)
+    except KeyError as exc:
+        print(f"error: {exc.args[0]}", file=sys.stderr)
         return 2
 
 

@@ -13,6 +13,7 @@ import sqlite3
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from evolab.problem import Problem, home
 from evolab.runner import EvalResult, evaluate
@@ -46,19 +47,24 @@ class Candidate:
     code: str
     valid: bool
     score: float | None
-    metrics: dict
+    metrics: dict[str, Any]
     feedback: str
     holdout: float | None
     author: str
     note: str
     created_at: float
 
-    def summary(self) -> dict:
+    def summary(self) -> dict[str, Any]:
         """Everything except the code (for listings)."""
         return {
-            "id": self.id, "parent_id": self.parent_id, "valid": self.valid,
-            "score": self.score, "holdout": self.holdout, "author": self.author,
-            "note": self.note, "lines": self.code.count("\n") + 1,
+            "id": self.id,
+            "parent_id": self.parent_id,
+            "valid": self.valid,
+            "score": self.score,
+            "holdout": self.holdout,
+            "author": self.author,
+            "note": self.note,
+            "lines": self.code.count("\n") + 1,
         }
 
 
@@ -76,10 +82,18 @@ class Archive:
 
     def _row(self, r: sqlite3.Row) -> Candidate:
         return Candidate(
-            id=r["id"], problem=r["problem"], parent_id=r["parent_id"], code=r["code"],
-            valid=bool(r["valid"]), score=r["score"], metrics=json.loads(r["metrics"]),
-            feedback=r["feedback"], holdout=r["holdout"], author=r["author"],
-            note=r["note"], created_at=r["created_at"],
+            id=r["id"],
+            problem=r["problem"],
+            parent_id=r["parent_id"],
+            code=r["code"],
+            valid=bool(r["valid"]),
+            score=r["score"],
+            metrics=json.loads(r["metrics"]),
+            feedback=r["feedback"],
+            holdout=r["holdout"],
+            author=r["author"],
+            note=r["note"],
+            created_at=r["created_at"],
         )
 
     def get(self, cid: int) -> Candidate:
@@ -89,8 +103,12 @@ class Archive:
         return self._row(r)
 
     def submit(
-        self, problem: Problem, code: str, parent_id: int | None = None,
-        author: str = "unknown", note: str = "",
+        self,
+        problem: Problem,
+        code: str,
+        parent_id: int | None = None,
+        author: str = "unknown",
+        note: str = "",
     ) -> tuple[Candidate, bool]:
         """Evaluate on dev and store. Returns (candidate, was_cached)."""
         h = _hash(code)
@@ -104,10 +122,23 @@ class Archive:
         cur = self.db.execute(
             "INSERT INTO candidates (problem,parent_id,code,code_hash,valid,score,metrics,"
             "feedback,holdout,author,note,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (problem.name, parent_id, code, h, int(res.valid), res.score,
-             json.dumps(res.metrics), res.feedback, None, author, note, time.time()),
+            (
+                problem.name,
+                parent_id,
+                code,
+                h,
+                int(res.valid),
+                res.score,
+                json.dumps(res.metrics),
+                res.feedback,
+                None,
+                author,
+                note,
+                time.time(),
+            ),
         )
         self.db.commit()
+        assert cur.lastrowid is not None
         return self.get(cur.lastrowid), False
 
     def validate_holdout(self, problem: Problem, cid: int) -> EvalResult:
@@ -126,7 +157,7 @@ class Archive:
         ).fetchall()
         return [self._row(r) for r in rows]
 
-    def stats(self, problem: Problem) -> dict:
+    def stats(self, problem: Problem) -> dict[str, int]:
         r = self.db.execute(
             "SELECT COUNT(*) n, SUM(valid) v FROM candidates WHERE problem=?", (problem.name,)
         ).fetchone()
