@@ -85,6 +85,10 @@ devem rodar em container.
 
 - [kerfplan](https://github.com/LeonardoPizzoquero/kerfplan): planos de corte para pequenas indústrias,
   com o algoritmo padrão descoberto no problema `cutting-stock-1d`.
+- [brmatch](https://github.com/LeonardoPizzoquero/brmatch): deduplicação de cadastros brasileiros,
+  com um problema sobre dados reais de eleições. A primeira execução do `evolab evolve` ali
+  (60 gerações, Claude Sonnet, cerca de 90 minutos) levou o F1 num holdout escondido, com outros
+  estados e eleições, de 0,987 para 0,992.
 
 ## Contribuindo
 
