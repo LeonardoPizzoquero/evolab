@@ -108,6 +108,7 @@ evolab validate 42        # you decide what survives the hidden holdout
   failures, and the reference files a problem declares in `problem.toml`
   (`context = [...]`), such as the library candidates may import.
 - The holdout is never touched: validating winners stays a human decision.
+- `--focus "..."` adds a goal to every prompt, e.g. `--focus "cut false merges; recall may not drop"`.
 - `--json` prints one JSON line per generation, then a summary.
 
 ## Anti-cheating design

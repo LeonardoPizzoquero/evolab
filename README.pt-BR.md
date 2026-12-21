@@ -68,6 +68,8 @@ evolab validate 42        # você decide o que passa pelo holdout escondido
 - O prompt traz o enunciado, o código, as notas e o feedback dos pais, as falhas
   recentes e os arquivos de referência que o problema declara em `problem.toml`
   (`context = [...]`).
+- `--focus "..."` acrescenta um objetivo a todos os prompts, por exemplo
+  `--focus "reduzir ligações erradas sem perder revocação"`.
 - O holdout nunca é usado: validar os vencedores continua sendo decisão humana.
 
 ## Anti-trapaça
