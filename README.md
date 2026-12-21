@@ -1,0 +1,119 @@
+# evolab
+
+**An algorithm-evolution arena where *any* AI agent is the mutator.**
+
+[Português](README.pt-BR.md)
+
+AlphaEvolve-style systems discover better algorithms with a simple loop:
+*propose a program → score it with an evaluator that can't be fooled → keep
+the good ones → repeat*. The open clones (OpenEvolve, ShinkaEvolve, ...) bake
+an LLM API into the loop.
+
+evolab moves the loop into **tools**. A problem is a folder holding a strict
+evaluator. A shared archive keeps every candidate and its lineage. An
+**MCP server** lets Claude Code, Codex, Cursor or your own agent act as the
+mutator. No API keys are wired in, and you can mix agents and humans on the
+same population.
+
+```
+agent ──problem()──────────▶ statement, contract, baseline, leaderboard
+agent ──sample_parents()───▶ best + diverse candidates (code + per-instance metrics)
+agent ──submit(code)───────▶ sandboxed evaluation on dev ─▶ archive ─▶ score + feedback
+human ──evolab validate ID─▶ hidden holdout (never exposed to agents)
+```
+
+## First result: `log-compression`
+
+Lossless compression of web, application and JSON-lines logs, using the
+Python standard library only. The score counts the size of the code too
+(Hutter-Prize style).
+
+| Candidate | Idea | dev | holdout | vs `xz -9e` (holdout) |
+|---|---|---|---|---|
+| baseline | LZMA2, `xz -9e` settings | 12.687 | 11.136 | +0.00% |
+| [lzma_tuned](examples/log-compression/lzma_tuned.py) | text-friendly LZMA2 params (pb=0, lp=0), best of 4 | 12.757 | – | – |
+| [prefix_streams](examples/log-compression/prefix_streams.py) | shared prefix with previous line + 2 separate streams | **13.547** | **11.972** | **+7.51%** |
+
+The holdout includes a log format (syslog) that never appears in dev. The
+prefix transform still gains 9% on it, so it generalizes and did not just
+memorize the dev formats. Both candidates were written by an agent through the
+loop, in two iterations.
+
+## Install
+
+```bash
+pip install "evolab[mcp] @ git+https://github.com/LeonardoPizzoquero/evolab"
+```
+
+## Use it from an agent (MCP)
+
+Claude Code:
+
+```bash
+claude mcp add evolab -- evolab mcp
+```
+
+Or in any MCP client config (`.mcp.json`, Cursor, etc.):
+
+```json
+{ "mcpServers": { "evolab": { "command": "evolab", "args": ["mcp"] } } }
+```
+
+Then ask: *"Use evolab to improve log-compression. Sample parents, try ideas,
+submit, and iterate."* The [skill](skills/evolab/SKILL.md) teaches Claude Code
+the loop.
+
+| Tool | What it does |
+|---|---|
+| `problems()` | list problems |
+| `problem(name)` | statement, contract, baseline code, top-5 |
+| `sample_parents(name, k)` | best + diverse candidates, with code and metrics |
+| `evaluate(name, code)` | dry run on dev, not stored |
+| `submit(name, code, parent_id, note)` | evaluate on dev and store (lineage + note) |
+| `leaderboard(name, n)` | ranking |
+| `candidate(id)` | code + metrics of one candidate |
+
+## Use it from the shell
+
+Every command accepts `--json`.
+
+```bash
+evolab problems
+evolab show log-compression
+evolab eval log-compression my_codec.py          # dry run
+evolab submit log-compression my_codec.py --parent 3 --note "delta timestamps"
+evolab top log-compression
+evolab validate 7                                # hidden holdout, for humans
+```
+
+## Anti-cheating design
+
+Agents *will* exploit a weak evaluator, so every problem must defend itself:
+
+- The evaluation runs in a separate process with a timeout. The problem decides any extra isolation (log-compression runs `compress` and `decompress` in **different processes**, so state can't leak between them).
+- A static check enforces an import allow-list and bans file, exec and introspection escapes.
+- The code size counts in the score, so embedding the data doesn't pay.
+- The holdout split, with **distribution shift**, is never exposed through MCP.
+- The test suite includes cheating candidates that must be rejected.
+
+This is a speed bump, not a security boundary. Run untrusted agents in a
+container.
+
+## Add a problem
+
+A problem is a folder with `problem.toml`, `README.md`, `evaluator.py`,
+`baseline.py` and optionally `prepare.py`. Point `EVOLAB_PROBLEMS` at your
+folders. See [docs/writing-a-problem.md](docs/writing-a-problem.md).
+
+## Roadmap
+
+Problems coming next, each with a real-world payoff:
+
+- `cutting-stock`: cutting plans that waste less for small factories (furniture, metal, glass)
+- `entity-resolution-br`: deduplication of Brazilian names, addresses and CPF/CNPJ records
+- `lean-proof-repair`: fix Lean proofs broken by Mathlib updates
+- `test-case-reduction`: delta debugging with fewer oracle calls
+
+## License
+
+MIT

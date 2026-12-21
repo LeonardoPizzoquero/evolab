@@ -1,0 +1,5 @@
+name = "log-compression"
+title = "Lossless compression of log files"
+summary = "Write compress()/decompress() for web, app, JSON-lines logs. Score = original bytes / (compressed bytes + compressed size of your code). Beat xz -9e."
+direction = "maximize"
+timeout_s = 180

@@ -1,0 +1,119 @@
+"""Problem discovery and metadata.
+
+A problem is a directory containing:
+
+    problem.toml   metadata (name, title, direction, timeout_s, summary)
+    README.md      the full statement shown to agents
+    evaluator.py   defines evaluate(candidate_path, data_dir, split, workdir) -> dict
+    baseline.py    a valid reference candidate
+    prepare.py     optional; defines prepare(data_dir) to build the instances
+
+Problems are found in the built-in `evolab/problems` folder and in every folder
+listed in the EVOLAB_PROBLEMS environment variable (os.pathsep-separated).
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+BUILTIN_DIR = Path(__file__).parent / "problems"
+SPLITS = ("dev", "holdout")
+
+
+def home() -> Path:
+    """Where evolab keeps data and archives (EVOLAB_HOME, default ./.evolab)."""
+    return Path(os.environ.get("EVOLAB_HOME", ".evolab")).resolve()
+
+
+@dataclass(frozen=True)
+class Problem:
+    name: str
+    title: str
+    summary: str
+    direction: str  # "maximize" or "minimize"
+    timeout_s: float
+    path: Path
+
+    @property
+    def statement(self) -> str:
+        return (self.path / "README.md").read_text(encoding="utf-8")
+
+    @property
+    def baseline_code(self) -> str:
+        return (self.path / "baseline.py").read_text(encoding="utf-8")
+
+    @property
+    def data_dir(self) -> Path:
+        return home() / "data" / self.name
+
+    def better(self, a: float, b: float) -> bool:
+        return a > b if self.direction == "maximize" else a < b
+
+    def ensure_data(self) -> Path:
+        """Build the instances on first use (deterministic, via prepare.py)."""
+        marker = self.data_dir / ".ready"
+        if marker.exists():
+            return self.data_dir
+        prep = self.path / "prepare.py"
+        if prep.exists():
+            spec = importlib.util.spec_from_file_location(f"evolab_prepare_{self.name}", prep)
+            mod = importlib.util.module_from_spec(spec)
+            assert spec.loader is not None
+            spec.loader.exec_module(mod)
+            self.data_dir.mkdir(parents=True, exist_ok=True)
+            mod.prepare(self.data_dir)
+        else:
+            src = self.path / "data"
+            if not src.exists():
+                raise FileNotFoundError(f"problem {self.name!r} has neither prepare.py nor data/")
+            import shutil
+
+            shutil.copytree(src, self.data_dir, dirs_exist_ok=True)
+        marker.write_text("ok", encoding="utf-8")
+        return self.data_dir
+
+
+def _search_dirs() -> list[Path]:
+    dirs = [BUILTIN_DIR]
+    extra = os.environ.get("EVOLAB_PROBLEMS", "")
+    dirs += [Path(p) for p in extra.split(os.pathsep) if p]
+    return dirs
+
+
+def _load(path: Path) -> Problem:
+    meta = tomllib.loads((path / "problem.toml").read_text(encoding="utf-8"))
+    direction = meta.get("direction", "maximize")
+    if direction not in ("maximize", "minimize"):
+        raise ValueError(f"{path}: direction must be maximize or minimize")
+    return Problem(
+        name=meta["name"],
+        title=meta.get("title", meta["name"]),
+        summary=meta.get("summary", ""),
+        direction=direction,
+        timeout_s=float(meta.get("timeout_s", 120)),
+        path=path.resolve(),
+    )
+
+
+def list_problems() -> list[Problem]:
+    found: dict[str, Problem] = {}
+    for d in _search_dirs():
+        if not d.is_dir():
+            continue
+        for sub in sorted(d.iterdir()):
+            if (sub / "problem.toml").exists():
+                p = _load(sub)
+                found.setdefault(p.name, p)
+    return list(found.values())
+
+
+def find_problem(name: str) -> Problem:
+    for p in list_problems():
+        if p.name == name:
+            return p
+    names = ", ".join(p.name for p in list_problems()) or "(none)"
+    raise KeyError(f"unknown problem {name!r}; available: {names}")

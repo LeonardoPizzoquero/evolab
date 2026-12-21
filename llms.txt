@@ -1,0 +1,16 @@
+# evolab
+
+> Algorithm-evolution arena for AI agents. Problems ship with strict evaluators; agents read a problem, sample parent candidates, write improved code and submit it to a shared archive via MCP or CLI. Higher (or lower, per problem) score wins; a hidden holdout guards against overfitting.
+
+## Use
+
+- MCP server: `evolab mcp` (stdio). Tools: problems, problem, sample_parents, evaluate, submit, leaderboard, candidate.
+- CLI: `evolab problems|show|eval|submit|top|get|validate --json`
+- Loop: problem(name) → sample_parents(name, 3) → write code combining ideas → evaluate (optional dry run) → submit(code, parent_id, note) → repeat. Read the per-instance feedback to decide the next idea.
+
+## Docs
+
+- [README](README.md): overview, results, install
+- [Skill for Claude Code](skills/evolab/SKILL.md): the iteration loop in detail
+- [Writing a problem](docs/writing-a-problem.md): evaluator contract and anti-cheating checklist
+- [log-compression statement](src/evolab/problems/log-compression/README.md)
