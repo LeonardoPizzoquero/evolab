@@ -66,6 +66,21 @@ def test_prompt_has_statement_parents_feedback_and_format(toy_problem: Problem) 
     assert "holdout" not in prompt.lower()
 
 
+def test_focus_reaches_every_prompt(toy_problem: Problem) -> None:
+    prompts: list[str] = []
+
+    def recording_agent(prompt: str) -> str:
+        prompts.append(prompt)
+        return climbing_agent(prompt)
+
+    evolve(toy_problem, config(2, focus="Keep f tiny."), agent=recording_agent)
+    assert len(prompts) == 2
+    assert all("## Focus of this run\n\nKeep f tiny." in p for p in prompts)
+    archive = Archive()
+    plain = build_prompt(toy_problem, archive.top(toy_problem, 1), MUTATIONS[0], archive.stats(toy_problem))
+    assert "Focus of this run" not in plain
+
+
 def test_evolve_climbs_and_records_lineage(toy_problem: Problem) -> None:
     seen = []
     gens = evolve(toy_problem, config(4), agent=climbing_agent, on_generation=seen.append)
@@ -153,7 +168,7 @@ def test_cli_evolve_with_command_agent(
     assert lines[1]["cached"]
     assert lines[-1]["summary"]["best"]["score"] == 10
 
-    assert main(["evolve", "toy", "--agent", command, "-g", "1", "--model", "x"]) == 0
+    assert main(["evolve", "toy", "--agent", command, "-g", "1", "--model", "x", "--focus", "speed"]) == 0
     out = capsys.readouterr().out
     assert "agent error" in out or "(duplicate)" in out
     assert "done: 1 generations" in out

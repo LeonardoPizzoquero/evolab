@@ -110,6 +110,7 @@ def cmd_evolve(args: argparse.Namespace) -> int:
         max_minutes=args.max_minutes,
         seed=args.seed,
         author=args.author,
+        focus=args.focus,
     )
 
     def report(gen: Generation) -> None:
@@ -204,6 +205,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-minutes", type=float, default=None, help="stop starting generations after this")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--author", default="evolve")
+    p.add_argument(
+        "--focus",
+        default="",
+        help='what this run should aim for, added to every prompt (e.g. "cut false merges")',
+    )
     command("mcp", cmd_mcp, "run the MCP server over stdio")
     return parser
 

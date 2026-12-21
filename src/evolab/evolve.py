@@ -71,6 +71,7 @@ class EvolveConfig:
     max_minutes: float | None = None
     seed: int = 0
     author: str = "evolve"
+    focus: str = ""
 
 
 @dataclass
@@ -119,6 +120,8 @@ def build_prompt(
     mutation: tuple[str, str],
     stats: dict[str, int],
     failures: Sequence[Candidate] = (),
+    *,
+    focus: str = "",
 ) -> str:
     """The full instruction sent to the agent for one generation."""
     goal = "higher" if problem.direction == "maximize" else "lower"
@@ -137,6 +140,8 @@ def build_prompt(
     if failures:
         lines = [f"- #{f.id}: {_clip(f.feedback, MAX_FAILURE_CHARS)}" for f in failures]
         parts.append("## Recent invalid candidates (avoid these mistakes)\n\n" + "\n".join(lines))
+    if focus:
+        parts.append(f"## Focus of this run\n\n{focus.strip()}")
     name, instruction = mutation
     parts.append(f"## This generation: {name}\n\n{instruction}")
     parts.append(
@@ -202,7 +207,12 @@ def _one_generation(
     gen = Generation(index=index, mutation=mutation[0], parent_ids=[p.id for p in parents])
     try:
         prompt = build_prompt(
-            problem, parents, mutation, archive.stats(problem), archive.recent_failures(problem, 3)
+            problem,
+            parents,
+            mutation,
+            archive.stats(problem),
+            archive.recent_failures(problem, 3),
+            focus=config.focus,
         )
         code, note = extract_candidate(agent(prompt))
         candidate, cached = archive.submit(
