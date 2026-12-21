@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import sys
@@ -172,3 +173,22 @@ def test_cli_evolve_with_command_agent(
     out = capsys.readouterr().out
     assert "agent error" in out or "(duplicate)" in out
     assert "done: 1 generations" in out
+
+
+def test_cli_evolve_survives_a_console_that_cannot_encode_the_note(
+    toy_problem: Problem, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: on a Windows console (cp1252) a note with "→" crashed the whole run.
+    agent = write_agent_script(
+        tmp_path,
+        "import sys\n"
+        "sys.stdout.reconfigure(encoding='utf-8')\n"
+        "print('```python\\ndef f(x):\\n    return 10\\n```\\nNOTE: x \\u2192 10')\n",
+    )
+    raw = io.BytesIO()
+    console = io.TextIOWrapper(raw, encoding="cp1252", errors="strict")
+    monkeypatch.setattr(sys, "stdout", console)
+    command = " ".join(f'"{part}"' for part in agent)
+    assert main(["evolve", "toy", "--agent", command, "-g", "1"]) == 0
+    console.flush()
+    assert "x \\u2192 10" in raw.getvalue().decode("cp1252")
