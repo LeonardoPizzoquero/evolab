@@ -145,8 +145,10 @@ Problems coming next, each with a real-world payoff:
 - [brmatch](https://github.com/LeonardoPizzoquero/brmatch): deduplication of Brazilian records.
   Its `tse-candidates` problem runs on real election data. The first `evolab evolve` run there
   (60 generations, Claude Sonnet, about 90 minutes) raised the F1 on a hidden holdout of other
-  states and elections from 0.987 to 0.992; one of its earlier hand-driven rounds is part of
-  brmatch 0.2.
+  states and elections from 0.987 to 0.992. A precision-focused run (`--focus`) won again on a
+  fresh holdout. Those evolved rules leaned on the shape of the election data, so they were
+  rewritten by hand to count people instead of records, accepted on another holdout, and shipped
+  as brmatch 0.3; an earlier hand-driven round is part of brmatch 0.2.
 
 ## Contributing
 
