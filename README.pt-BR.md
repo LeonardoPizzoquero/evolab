@@ -118,7 +118,7 @@ devem rodar em container.
   com o algoritmo padrão descoberto no problema `cutting-stock-1d`.
 - [brmatch](https://github.com/LeonardoPizzoquero/brmatch): deduplicação de cadastros brasileiros,
   com um problema sobre dados reais de eleições. A primeira execução do `evolab evolve` ali
-  (60 gerações, Claude Sonnet, cerca de 90 minutos) levou o F1 num holdout escondido, com outros
+  (60 gerações, Claude Sonnet, cerca de 45 minutos) levou o F1 num holdout escondido, com outros
   estados e eleições, de 0,987 para 0,992. Uma execução focada em precisão (`--focus`) venceu de
   novo num holdout novo. Essas regras evoluídas aproveitavam o formato dos dados das eleições, então
   foram reescritas à mão para contar pessoas em vez de registros, aprovadas em outro holdout e
