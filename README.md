@@ -179,6 +179,11 @@ Problems coming next, each with a real-world payoff:
   rewritten by hand to count people instead of records, accepted on another holdout, and shipped
   as brmatch 0.3; an earlier hand-driven round is part of brmatch 0.2.
 
+- [brpii](https://github.com/LeonardoPizzoquero/brpii): finds and masks Brazilian personal data. Its
+  `lener-names` problem evolved the name detector for 60 generations on court documents. The winner
+  was cut to about a quarter of its size by hand, and names masked entirely went from 72.8% to 92.8%
+  on a corpus nobody tuned on (brpii 0.2).
+
 ## Contributing
 
 See [AGENTS.md](AGENTS.md) for setup, checks and conventions. It applies to humans too.

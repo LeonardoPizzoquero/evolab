@@ -124,6 +124,11 @@ devem rodar em container.
   foram reescritas à mão para contar pessoas em vez de registros, aprovadas em outro holdout e
   lançadas no brmatch 0.3.
 
+- [brpii](https://github.com/LeonardoPizzoquero/brpii): encontra e mascara dados pessoais brasileiros. O
+  problema `lener-names` evoluiu o detector de nomes por 60 gerações com processos judiciais. A versão
+  vencedora foi reduzida à mão a cerca de um quarto do tamanho, e os nomes mascarados por inteiro foram
+  de 72,8% para 92,8% numa base que nunca entrou no ajuste (brpii 0.2).
+
 ## Contribuindo
 
 Veja o [AGENTS.md](AGENTS.md) (em inglês): configuração, checagens e convenções do projeto.
