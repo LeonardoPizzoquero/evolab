@@ -32,8 +32,8 @@ short path: some DLLs fail to load from long paths.
 | `mypy` | strict type checking of `src/evolab` (built-in problems excluded: they run as standalone scripts) |
 | `pytest --cov` | tests (~25 s); fails below 90% coverage |
 
-CI runs lint and types on Python 3.13, and tests on Linux, Windows and macOS
-with Python 3.11 and 3.13.
+CI runs lint and types on Python 3.13, and tests on Linux and Windows with Python 3.11 and
+3.13, and on macOS with Python 3.13 only (hosted macOS runners queue for long).
 
 ## Layout
 
