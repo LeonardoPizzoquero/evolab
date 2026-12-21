@@ -5,8 +5,9 @@
 ## Use
 
 - MCP server: `evolab mcp` (stdio). Tools: problems, problem, sample_parents, evaluate, submit, leaderboard, candidate.
-- CLI: `evolab problems|show|eval|submit|top|get|validate|evolve --json`
+- CLI: `evolab problems|show|eval|submit|top|get|validate|evolve|report --json`
 - Autonomous loop: `evolab evolve <problem> --agent claude --model sonnet -g 50 --workers 3` runs generations with a command-line agent as the mutator (prompt on stdin, reply with one ```python block and a `NOTE:` line). Holdout is never used; validate winners with `evolab validate <id>`.
+- Show progress to a person: `evolab report <problem> -o run.html` draws every candidate, the new bests and the best one's lineage (`.svg` for a chart alone; `--watch` or `evolve --report run.html` keeps it live).
 - Loop: problem(name) → sample_parents(name, 3) → write code combining ideas → evaluate (optional dry run) → submit(code, parent_id, note) → repeat. Read the per-instance feedback to decide the next idea.
 
 ## Docs

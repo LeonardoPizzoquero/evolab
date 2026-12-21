@@ -5,13 +5,16 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
+import webbrowser
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 from evolab.archive import Archive
 from evolab.evolve import EvolveConfig, Generation, evolve, resolve_agent
-from evolab.problem import find_problem, list_problems
+from evolab.problem import Problem, find_problem, list_problems
+from evolab.report import REFRESH_S, LiveStatus, report_data, write_report
 from evolab.runner import evaluate
 
 Handler = Callable[[argparse.Namespace], int]
@@ -96,8 +99,50 @@ def cmd_validate(args: argparse.Namespace) -> int:
     return 0 if result.valid else 1
 
 
+def _refresh_report(
+    path: Path, problem: Problem, live: LiveStatus | None = None, watch: bool = False
+) -> bool:
+    """Rewrite the report from the archive. A failed write is a warning: it must not stop a run."""
+    archive = Archive()
+    try:
+        write_report(path, problem, archive.history(problem), live, watch)
+    except OSError as exc:
+        print(f"warning: report not written: {exc}", file=sys.stderr)
+        return False
+    finally:
+        archive.close()
+    return True
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    problem = find_problem(args.problem)
+    path = Path(args.output or f"{problem.name}-report.html").resolve()
+    if path.suffix.lower() not in {".html", ".svg"}:
+        print("error: the report file must end in .html or .svg", file=sys.stderr)
+        return 2
+    if not _refresh_report(path, problem, watch=args.watch):
+        return 1
+    archive = Archive()
+    data = {**report_data(problem, archive.history(problem)), "file": str(path)}
+    archive.close()
+    _emit(args, data, f"report: {path}")
+    if args.open:
+        webbrowser.open(path.as_uri())
+    try:
+        while args.watch:
+            time.sleep(REFRESH_S)
+            _refresh_report(path, problem, watch=True)
+    except KeyboardInterrupt:
+        _refresh_report(path, problem)
+    return 0
+
+
 def cmd_evolve(args: argparse.Namespace) -> int:
     problem = find_problem(args.problem)
+    report_path = Path(args.report).resolve() if args.report else None
+    if report_path and report_path.suffix.lower() not in {".html", ".svg"}:
+        print("error: the report file must end in .html or .svg", file=sys.stderr)
+        return 2
     agent = resolve_agent(args.agent)
     if args.model:
         agent += ["--model", args.model]
@@ -113,7 +158,13 @@ def cmd_evolve(args: argparse.Namespace) -> int:
         focus=args.focus,
     )
 
+    done = 0
+
     def report(gen: Generation) -> None:
+        nonlocal done
+        done += 1
+        if report_path:
+            _refresh_report(report_path, problem, LiveStatus(done, config.generations))
         if args.json:
             print(json.dumps(gen.to_dict(), ensure_ascii=False), flush=True)
             return
@@ -125,7 +176,13 @@ def cmd_evolve(args: argparse.Namespace) -> int:
             outcome += "  NEW BEST" if gen.is_best else ""
         print(f"gen {gen.index:>4} [{gen.mutation:<8}] {outcome}  {gen.seconds:.0f}s  {gen.note}", flush=True)
 
-    generations = evolve(problem, config, on_generation=report)
+    if report_path:
+        _refresh_report(report_path, problem, LiveStatus(0, config.generations))
+    try:
+        generations = evolve(problem, config, on_generation=report)
+    finally:
+        if report_path:
+            _refresh_report(report_path, problem)
     archive = Archive()
     best = archive.top(problem, 1)
     archive.close()
@@ -210,6 +267,19 @@ def build_parser() -> argparse.ArgumentParser:
         default="",
         help='what this run should aim for, added to every prompt (e.g. "cut false merges")',
     )
+    p.add_argument(
+        "--report", metavar="FILE", help="keep an .html (or .svg) report up to date during the run"
+    )
+
+    p = command(
+        "report", cmd_report, "draw a run: every candidate, the new bests and how the best came to be"
+    )
+    p.add_argument("problem")
+    p.add_argument("-o", "--output", help="an .html page or an .svg chart (default: <problem>-report.html)")
+    p.add_argument(
+        "--watch", action="store_true", help="keep updating it until Ctrl+C, for a run in progress"
+    )
+    p.add_argument("--open", action="store_true", help="open it in the browser")
     command("mcp", cmd_mcp, "run the MCP server over stdio")
     return parser
 

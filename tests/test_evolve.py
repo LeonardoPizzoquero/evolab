@@ -8,10 +8,11 @@ import re
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from evolab import Problem
+from evolab import Problem, cli
 from evolab.archive import Archive
 from evolab.cli import main
 from evolab.evolve import (
@@ -173,6 +174,33 @@ def test_cli_evolve_with_command_agent(
     out = capsys.readouterr().out
     assert "agent error" in out or "(duplicate)" in out
     assert "done: 1 generations" in out
+
+
+def test_cli_evolve_keeps_a_report_up_to_date(
+    toy_problem: Problem, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    agent = write_agent_script(tmp_path, "print('```python\\ndef f(x):\\n    return 10\\n```\\nNOTE: ten')\n")
+    command = " ".join(f'"{part}"' for part in agent)
+    page = tmp_path / "run.html"
+    states: list[str] = []
+    real = cli.write_report
+
+    def spy(*args: Any) -> None:
+        real(*args)
+        text = page.read_text(encoding="utf-8")
+        states.append(next((s for s in ("0 of 2", "1 of 2", "2 of 2") if s in text), "finished"))
+
+    monkeypatch.setattr(cli, "write_report", spy)
+    assert main(["evolve", "toy", "--agent", command, "-g", "2", "--report", str(page)]) == 0
+    assert states == ["0 of 2", "1 of 2", "2 of 2", "finished"]
+
+    def unwritable(*args: Any) -> None:
+        raise PermissionError("file in use")
+
+    monkeypatch.setattr(cli, "write_report", unwritable)
+    assert main(["evolve", "toy", "--agent", command, "-g", "1", "--report", str(page)]) == 0
+    assert "report not written" in capsys.readouterr().err
+    assert main(["evolve", "toy", "--report", "run.txt"]) == 2
 
 
 def test_cli_evolve_survives_a_console_that_cannot_encode_the_note(
