@@ -80,5 +80,7 @@ def test_mcp_tools():
                     "leaderboard", "candidate"} <= names
             res = await client.call_tool("problems", {})
             assert PROBLEM in str(res.structured_content)
+            res = await client.call_tool("problem", {"name": PROBLEM})
+            assert res.structured_content["direction"] == "maximize"
 
     asyncio.run(run())
