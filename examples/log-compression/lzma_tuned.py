@@ -2,23 +2,23 @@
 
 import lzma
 
+# (literal context bits, position bits) to try; the chosen index is stored in the first byte
+SETTINGS = [(3, 0), (4, 0), (2, 0), (3, 2)]
 
-def _f(lc, pb):
-    return [{"id": lzma.FILTER_LZMA2, "preset": 9 | lzma.PRESET_EXTREME, "lc": lc, "lp": 0, "pb": pb, "nice_len": 273}]
 
-
-OPTS = [(3, 0), (4, 0), (2, 0), (3, 2)]
+def _filters(lc: int, pb: int) -> list[dict[str, int]]:
+    preset = 9 | lzma.PRESET_EXTREME
+    return [{"id": lzma.FILTER_LZMA2, "preset": preset, "lc": lc, "lp": 0, "pb": pb, "nice_len": 273}]
 
 
 def compress(data: bytes) -> bytes:
-    best = None
-    for i, (lc, pb) in enumerate(OPTS):
-        out = bytes([i]) + lzma.compress(data, format=lzma.FORMAT_RAW, filters=_f(lc, pb))
-        if best is None or len(out) < len(best):
-            best = out
-    return best
+    candidates = [
+        bytes([index]) + lzma.compress(data, format=lzma.FORMAT_RAW, filters=_filters(lc, pb))
+        for index, (lc, pb) in enumerate(SETTINGS)
+    ]
+    return min(candidates, key=len)
 
 
 def decompress(blob: bytes) -> bytes:
-    lc, pb = OPTS[blob[0]]
-    return lzma.decompress(blob[1:], format=lzma.FORMAT_RAW, filters=_f(lc, pb))
+    lc, pb = SETTINGS[blob[0]]
+    return lzma.decompress(blob[1:], format=lzma.FORMAT_RAW, filters=_filters(lc, pb))

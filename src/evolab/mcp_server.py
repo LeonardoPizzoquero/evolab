@@ -7,10 +7,9 @@ on dev only, and a human runs `evolab validate` before trusting a result.
 
 from __future__ import annotations
 
-try:  # MCP Python SDK v2
-    from mcp.server import MCPServer
-except ImportError:  # v1
-    from mcp.server.fastmcp import FastMCP as MCPServer
+from typing import Any
+
+from mcp.server import MCPServer
 
 from evolab.archive import Archive
 from evolab.problem import find_problem, list_problems
@@ -20,8 +19,8 @@ mcp = MCPServer("evolab")
 
 
 @mcp.tool(structured_output=True)
-def problems() -> list[dict]:
-    """List the problems available in the arena, with title, summary and whether higher or lower scores are better."""
+def problems() -> list[dict[str, Any]]:
+    """List the problems in the arena: title, summary, and whether higher or lower scores win."""
     return [
         {"name": p.name, "title": p.title, "direction": p.direction, "summary": p.summary}
         for p in list_problems()
@@ -29,7 +28,7 @@ def problems() -> list[dict]:
 
 
 @mcp.tool(structured_output=True)
-def problem(name: str) -> dict:
+def problem(name: str) -> dict[str, Any]:
     """Full statement of a problem: the candidate contract, rules, scoring, the baseline code,
     and the current top-5 leaderboard. Read this before writing any candidate."""
     p = find_problem(name)
@@ -45,26 +44,25 @@ def problem(name: str) -> dict:
 
 
 @mcp.tool(structured_output=True)
-def sample_parents(name: str, k: int = 3) -> list[dict]:
+def sample_parents(name: str, k: int = 3) -> list[dict[str, Any]]:
     """Pick k stored candidates to build on: the current best plus diverse others.
     Returns their code, score and per-instance metrics. Use them as inspiration;
     combine ideas across parents rather than tweaking only the best one."""
     p = find_problem(name)
-    return [
-        {**c.summary(), "code": c.code, "metrics": c.metrics}
-        for c in Archive().sample_parents(p, k)
-    ]
+    return [{**c.summary(), "code": c.code, "metrics": c.metrics} for c in Archive().sample_parents(p, k)]
 
 
 @mcp.tool(structured_output=True)
-def evaluate(name: str, code: str) -> dict:
+def evaluate(name: str, code: str) -> dict[str, Any]:
     """Dry-run: score candidate source code on the dev split WITHOUT storing it.
     Returns valid, score, metrics and feedback (why it failed, per-instance numbers)."""
     return _evaluate(find_problem(name), code, "dev").to_dict()
 
 
 @mcp.tool(structured_output=True)
-def submit(name: str, code: str, parent_id: int | None = None, note: str = "", author: str = "agent") -> dict:
+def submit(
+    name: str, code: str, parent_id: int | None = None, note: str = "", author: str = "agent"
+) -> dict[str, Any]:
     """Score candidate source code on the dev split and store it in the shared archive.
     parent_id: the candidate this one was derived from (keeps the lineage).
     note: one line on the idea tried, so later agents can learn from it.
@@ -83,7 +81,7 @@ def submit(name: str, code: str, parent_id: int | None = None, note: str = "", a
 
 
 @mcp.tool(structured_output=True)
-def leaderboard(name: str, n: int = 10) -> dict:
+def leaderboard(name: str, n: int = 10) -> dict[str, Any]:
     """Top-n valid candidates for a problem (without code), plus submission counts."""
     p = find_problem(name)
     arch = Archive()
@@ -91,7 +89,7 @@ def leaderboard(name: str, n: int = 10) -> dict:
 
 
 @mcp.tool(structured_output=True)
-def candidate(candidate_id: int) -> dict:
+def candidate(candidate_id: int) -> dict[str, Any]:
     """Code, metrics and feedback of one stored candidate."""
     c = Archive().get(candidate_id)
     return {**c.summary(), "code": c.code, "metrics": c.metrics, "feedback": c.feedback}

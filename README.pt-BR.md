@@ -22,9 +22,9 @@ biblioteca padrão do Python. O tamanho do código também conta na nota.
 
 | Candidato | Ideia | dev | holdout | vs `xz -9e` (holdout) |
 |---|---|---|---|---|
-| baseline | LZMA2 com os parâmetros do `xz -9e` | 12,687 | 11,136 | +0,00% |
-| [lzma_tuned](examples/log-compression/lzma_tuned.py) | parâmetros LZMA2 para texto (pb=0, lp=0) | 12,757 | – | – |
-| [prefix_streams](examples/log-compression/prefix_streams.py) | prefixo comum com a linha anterior + 2 fluxos separados | **13,547** | **11,972** | **+7,51%** |
+| baseline | LZMA2 com os parâmetros do `xz -9e` | 12,686 | 11,136 | +0,00% |
+| [lzma_tuned](examples/log-compression/lzma_tuned.py) | parâmetros LZMA2 para texto (pb=0, lp=0) | 12,751 | 11,196 | +0,53% |
+| [prefix_streams](examples/log-compression/prefix_streams.py) | prefixo comum com a linha anterior + 2 fluxos separados | **13,541** | **11,969** | **+7,48%** |
 
 O holdout inclui um formato (syslog) que nunca aparece no dev, e mesmo assim
 o candidato ganha 9% nele. Ou seja, a ideia generaliza.
@@ -59,6 +59,15 @@ evolab validate 7      # holdout escondido, só para humanos
 
 Isso é um quebra-molas, não uma barreira de segurança. Agentes não confiáveis
 devem rodar em container.
+
+## Quem usa
+
+- [kerfplan](https://github.com/LeonardoPizzoquero/kerfplan): planos de corte para pequenas indústrias,
+  com o algoritmo padrão descoberto no problema `cutting-stock-1d`.
+
+## Contribuindo
+
+Veja o [AGENTS.md](AGENTS.md) (em inglês): configuração, checagens e convenções do projeto.
 
 ## Licença
 
