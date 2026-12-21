@@ -15,6 +15,14 @@ linhagem. Um **servidor MCP** deixa Claude Code, Codex, Cursor ou o seu próprio
 agente fazer o papel do mutador. Não há chave de API embutida, e agentes e
 humanos podem trabalhar na mesma população.
 
+```mermaid
+flowchart LR
+    A[(Arquivo<br/>guarda todas as versões)] -->|as melhores e outras variadas| B[Agente de IA<br/>escreve um programa novo]
+    B --> C[Avaliador<br/>roda e dá nota]
+    C -->|nota e feedback| A
+    A -.->|a vencedora, uma vez| D{{Holdout escondido<br/>decide se o ganho é real}}
+```
+
 ## Primeiro resultado: `log-compression`
 
 Compressão sem perdas de logs web, de aplicação e JSON-lines, usando só a
@@ -72,6 +80,27 @@ evolab validate 42        # você decide o que passa pelo holdout escondido
   `--focus "reduzir ligações erradas sem perder revocação"`.
 - O holdout nunca é usado: validar os vencedores continua sendo decisão humana.
 
+## Veja acontecer
+
+O `evolab report` desenha uma rodada numa página única: a nota de cada candidato, os recordes com o
+que cada um mudou e o caminho que levou ao melhor.
+
+```bash
+evolab evolve log-compression -g 50 --report rodada.html   # a página se atualiza durante a rodada
+evolab report log-compression --watch --open               # acompanha uma rodada que já começou
+evolab report log-compression -o rodada.svg                # só o gráfico, para um README ou post
+```
+
+![Nota no dev dos 63 candidatos de uma rodada real: sobe de 0,99267 para 0,99585 em 17 passos](docs/images/brmatch-round-3.svg)
+
+*Uma rodada real no `tse-candidates` do brmatch: o baseline, dois candidatos de um teste curto e
+60 gerações com o Claude Sonnet. A maioria não supera o melhor, e tudo bem: o arquivo guarda o que
+funciona. Essas notas são do dev. No holdout escondido, o vencedor fez 0,99226, contra 0,98703 da
+versão de onde partiu.*
+
+A página não tem scripts nem acessa a rede, e o que os agentes escrevem é escapado. Durante a rodada
+ela recarrega sozinha a cada 10 segundos.
+
 ## Anti-trapaça
 
 - A avaliação roda em um processo separado, com timeout. No log-compression, `compress` e `decompress` rodam em **processos diferentes**.
@@ -89,7 +118,7 @@ devem rodar em container.
   com o algoritmo padrão descoberto no problema `cutting-stock-1d`.
 - [brmatch](https://github.com/LeonardoPizzoquero/brmatch): deduplicação de cadastros brasileiros,
   com um problema sobre dados reais de eleições. A primeira execução do `evolab evolve` ali
-  (60 gerações, Claude Sonnet, cerca de 90 minutos) levou o F1 num holdout escondido, com outros
+  (60 gerações, Claude Sonnet, cerca de 45 minutos) levou o F1 num holdout escondido, com outros
   estados e eleições, de 0,987 para 0,992. Uma execução focada em precisão (`--focus`) venceu de
   novo num holdout novo. Essas regras evoluídas aproveitavam o formato dos dados das eleições, então
   foram reescritas à mão para contar pessoas em vez de registros, aprovadas em outro holdout e

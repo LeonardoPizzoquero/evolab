@@ -43,6 +43,7 @@ CI runs lint and types on Python 3.13, and tests on Linux and Windows with Pytho
 | `src/evolab/runner.py`, `_harness.py` | runs a problem's evaluator in an isolated subprocess with a timeout |
 | `src/evolab/archive.py` | SQLite archive: dedup by code hash, leaderboard, parent sampling, holdout scores |
 | `src/evolab/evolve.py` | autonomous loop: prompt building, agent command, candidate extraction, parallel generations |
+| `src/evolab/report.py` | the visual report: self-contained HTML page and SVG chart, no scripts or network; agent notes are escaped |
 | `src/evolab/cli.py` | CLI; every command supports `--json` |
 | `src/evolab/mcp_server.py` | MCP tools (MCP Python SDK v2, `MCPServer`, structured output) |
 | `src/evolab/problems/<name>/` | built-in problems: `problem.toml`, `README.md`, `evaluator.py`, `baseline.py`, `prepare.py` |

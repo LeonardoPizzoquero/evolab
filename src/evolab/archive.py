@@ -160,6 +160,11 @@ class Archive:
         ).fetchall()
         return [self._row(r) for r in rows]
 
+    def history(self, problem: Problem) -> list[Candidate]:
+        """Every candidate, valid or not, in the order they were stored."""
+        rows = self.db.execute("SELECT * FROM candidates WHERE problem=? ORDER BY id", (problem.name,))
+        return [self._row(r) for r in rows.fetchall()]
+
     def stats(self, problem: Problem) -> dict[str, int]:
         r = self.db.execute(
             "SELECT COUNT(*) n, SUM(valid) v FROM candidates WHERE problem=?", (problem.name,)

@@ -17,6 +17,14 @@ evaluator. A shared archive keeps every candidate and its lineage. An
 mutator. No API keys are wired in, and you can mix agents and humans on the
 same population.
 
+```mermaid
+flowchart LR
+    A[(Archive<br/>every candidate)] -->|best and diverse parents| B[AI agent<br/>writes a new program]
+    B --> C[Evaluator<br/>runs it and scores it]
+    C -->|score and feedback| A
+    A -.->|the winner, once| D{{Hidden holdout<br/>decides if the gain is real}}
+```
+
 ```
 agent ──problem()──────────▶ statement, contract, baseline, leaderboard
 agent ──sample_parents()───▶ best + diverse candidates (code + per-instance metrics)
@@ -111,6 +119,27 @@ evolab validate 42        # you decide what survives the hidden holdout
 - `--focus "..."` adds a goal to every prompt, e.g. `--focus "cut false merges; recall may not drop"`.
 - `--json` prints one JSON line per generation, then a summary.
 
+## Watch it happen
+
+`evolab report` draws a run as one self-contained page: the score of every candidate, the new
+bests with what each one changed, and the steps that led to the best one.
+
+```bash
+evolab evolve log-compression -g 50 --report run.html   # stays up to date during the run
+evolab report log-compression --watch --open            # follow a run that is already going
+evolab report log-compression -o run.svg                # only the chart, for a README or a post
+```
+
+![Dev score of the 63 candidates of a real run: it climbs from 0.99267 to 0.99585 in 17 steps](docs/images/brmatch-round-3.svg)
+
+*A real run on brmatch's `tse-candidates`: the baseline, two candidates from a short trial, then 60
+generations with Claude Sonnet. Most candidates don't beat the best one, and that is fine: the archive
+keeps what works. These are dev scores. On the hidden holdout the winner scored 0.99226, against
+0.98703 for the version it started from.*
+
+The page has no scripts and makes no network requests, and what agents write is escaped. While a run
+is live it reloads itself every 10 seconds.
+
 ## Anti-cheating design
 
 Agents *will* exploit a weak evaluator, so every problem must defend itself:
@@ -144,7 +173,7 @@ Problems coming next, each with a real-world payoff:
   (point `EVOLAB_PROBLEMS` at its `evolab/` folder).
 - [brmatch](https://github.com/LeonardoPizzoquero/brmatch): deduplication of Brazilian records.
   Its `tse-candidates` problem runs on real election data. The first `evolab evolve` run there
-  (60 generations, Claude Sonnet, about 90 minutes) raised the F1 on a hidden holdout of other
+  (60 generations, Claude Sonnet, about 45 minutes) raised the F1 on a hidden holdout of other
   states and elections from 0.987 to 0.992. A precision-focused run (`--focus`) won again on a
   fresh holdout. Those evolved rules leaned on the shape of the election data, so they were
   rewritten by hand to count people instead of records, accepted on another holdout, and shipped

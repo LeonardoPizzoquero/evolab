@@ -37,3 +37,8 @@ For long runs, suggest `evolab evolve <problem> --model sonnet -g 50 --workers 3
 instead of iterating by hand: it drives a headless agent with the same strategy and stores every
 candidate in the same archive. Afterwards, read `evolab top <problem>` with the user and let them
 decide which candidate to validate on the holdout.
+
+To let the user see the progress, add `--report run.html` to `evolve`, or run
+`evolab report <problem> --watch --open` next to a run that is already going. When a run ends,
+`evolab report <problem> -o run.html` gives them a page with the chart, the new bests and how the
+winner came to be.
