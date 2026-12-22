@@ -145,6 +145,16 @@ valem 30 vezes uma linha só, então jogar com cautela rende pouco. Precisa do N
 evolab evolve tiny-tetris -g 40 --workers 3
 ```
 
+| Mil partidas de holdout | Pontos por partida | Derrotas antes de 500 peças |
+|---|---|---|
+| baseline | 8.078 | 18,9% |
+| [two_modes](examples/tiny-tetris/two_modes.js) | **35.828** | **6,1%** |
+
+O melhor jogador das primeiras 48 gerações fez 35.178 pontos no dev, mas perdeu 19 das 64 partidas. Uma segunda
+etapa de 30 gerações, em que partida perdida não valia nada, deu neste: ele monta quatro linhas enquanto a pilha está
+baixa e passa a sobreviver quando ela sobe. No dev, não perdeu nenhuma das 64; no holdout, 61 de 1.000. Ele joga na
+[página inicial do autor](https://www.leonardopizzoquero.dev/pt-br).
+
 ## Quem usa
 
 - [kerfplan](https://github.com/LeonardoPizzoquero/kerfplan): planos de corte para pequenas indústrias,
@@ -166,6 +176,9 @@ evolab evolve tiny-tetris -g 40 --workers 3
   inéditas, e uma reescrita com as suas cinco ideias mais simples passou em outras duas (brseek 0.2).
 - [dejalog](https://github.com/LeonardoPizzoquero/dejalog): compressor de logs e JSON, em Rust. Em 60
   gerações, a taxa média em partes de logs que o loop nunca viu foi de 74,6 para 96,6.
+- [brwhere](https://github.com/LeonardoPizzoquero/brwhere): lê endereços brasileiros e confere no cadastro do Censo.
+  Cinco regras do vencedor de 48 gerações no `address-choice` foram reescritas na biblioteca. A primeira reescrita não
+  passou no teste final; a corrigida passou, com 6.647 endereços de outros dois estados (brwhere 0.2).
 
 ## Contribuindo
 

@@ -198,6 +198,16 @@ once are worth 30 times a single line, so playing safe scores little. It needs N
 evolab evolve tiny-tetris -g 40 --workers 3
 ```
 
+| 1,000 holdout games | Points per game | Lost before 500 pieces |
+|---|---|---|
+| baseline | 8,078 | 18.9% |
+| [two_modes](examples/tiny-tetris/two_modes.js) | **35,828** | **6.1%** |
+
+The best player of the first 48 generations scored 35,178 on dev but lost 19 of the 64 games. A second stage of 30
+generations, in which a lost game was worth nothing, gave this one: it builds for four lines while the stack is
+low and switches to survival when it is high. On dev it lost none of the 64 games; on the holdout, 61 of 1,000. It plays on
+[the author's home page](https://www.leonardopizzoquero.dev/en).
+
 ## Used by
 
 - [kerfplan](https://github.com/LeonardoPizzoquero/kerfplan): cutting plans for small shops. Its
@@ -220,6 +230,9 @@ evolab evolve tiny-tetris -g 40 --workers 3
   collections, and a rewrite with its five simplest ideas passed on two others (brseek 0.2).
 - [dejalog](https://github.com/LeonardoPizzoquero/dejalog): a compressor for logs and JSON, in Rust. In 60
   generations the mean ratio on parts of logs that the loop never saw went from 74.6 to 96.6.
+- [brwhere](https://github.com/LeonardoPizzoquero/brwhere): reads Brazilian addresses and checks them against the
+  census register. Five rules from the winner of 48 generations on `address-choice` were rewritten in the library. The
+  first rewrite did not pass its final test; the corrected one did, on 6,647 addresses of two other states (brwhere 0.2).
 
 ## Contributing
 
