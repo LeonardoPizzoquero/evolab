@@ -13,4 +13,4 @@ __all__ = [
     "find_problem",
     "list_problems",
 ]
-__version__ = "0.3.1"
+__version__ = "0.4.0"
