@@ -39,7 +39,7 @@ def evaluate(problem: Problem, code: str, split: str = "dev") -> EvalResult:
     data_dir = problem.ensure_data()
     with tempfile.TemporaryDirectory(prefix="evolab-") as tmp:
         tmp_path = Path(tmp)
-        cand = tmp_path / "candidate.py"
+        cand = tmp_path / problem.candidate_file
         cand.write_text(code, encoding="utf-8")
         work = tmp_path / "work"
         work.mkdir()

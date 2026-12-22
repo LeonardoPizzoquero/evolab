@@ -230,12 +230,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = command("eval", cmd_eval, "evaluate a file without saving it")
     p.add_argument("problem")
-    p.add_argument("file", help="candidate .py file, or - for stdin")
+    p.add_argument("file", help="candidate file, or - for stdin")
     p.add_argument("--split", default="dev", choices=["dev", "holdout"])
 
     p = command("submit", cmd_submit, "evaluate on dev and store in the archive")
     p.add_argument("problem")
-    p.add_argument("file", help="candidate .py file, or - for stdin")
+    p.add_argument("file", help="candidate file, or - for stdin")
     p.add_argument("--parent", type=int, default=None)
     p.add_argument("--author", default="human")
     p.add_argument("--note", default="")
