@@ -99,9 +99,10 @@ evolab validate 7                                # hidden holdout, for humans
 ## Run the loop autonomously
 
 `evolab evolve` runs the whole loop by itself, with a command-line coding agent
-as the mutator. Each generation samples parents from the archive, asks the agent
-for one new candidate (rotating between *refine*, *explore*, *combine* and
-*simplify*), evaluates it on dev and stores it with its lineage.
+as the mutator. Each generation takes parents from the archive, asks the agent
+for one new candidate (*refine*, *explore*, *combine* or *simplify*), evaluates
+it on dev and stores it with its lineage. Everything is derived from the archive,
+so a run that was interrupted continues when you start it again.
 
 ```bash
 evolab evolve log-compression --model sonnet -g 50 --workers 3 --max-minutes 60
@@ -121,6 +122,25 @@ evolab validate 42        # you decide what survives the hidden holdout
 - The holdout is never touched: validating winners stays a human decision.
 - `--focus "..."` adds a goal to every prompt, e.g. `--focus "cut false merges; recall may not drop"`.
 - `--json` prints one JSON line per generation, then a summary.
+
+### Not getting stuck
+
+A single population soon descends from one good idea and only polishes it. Since 0.6, `evolve`:
+
+- keeps **three families** apart (`--families`). One in four generations of a family receives the best
+  candidate of the others, to combine;
+- gives a family a **fresh start** after five generations without a new best (`--patience`): it goes back
+  to the baseline, is asked for a different design, and competes only with itself until it stalls too;
+- asks for a **target score** in the ambitious generations, so that small adjustments don't look enough;
+- **learns** which kinds of change bring new bests in this run, and asks for those more often;
+- shows the **code size** when the problem declares a limit (`max_code_kb`).
+
+The ideas come from the seven long runs behind the projects below and from Paradigm's
+[Swarm Scaling Laws](https://www.paradigm.xyz/writing/swarm-scaling-laws). **They did not make a measurable
+difference in our own test**: on `log-compression`, with three runs of 36 generations each, the mean of
+the best dev scores was 24.99 with them and 24.95 with 0.5, and the new search won two of the three pairs.
+The rule written before the test was enough to make it the default, but that is a tie in practice.
+`--families 1` with a large `--patience` keeps a single population.
 
 ## Watch it happen
 
@@ -169,6 +189,15 @@ Problems coming next, each with a real-world payoff:
 - `lean-proof-repair`: fix Lean proofs broken by Mathlib updates
 - `test-case-reduction`: delta debugging with fewer oracle calls
 
+## Another problem to try: `tiny-tetris`
+
+A Tetris player in at most 4,000 bytes of JavaScript, with no preview of the next piece. Four lines at
+once are worth 30 times a single line, so playing safe scores little. It needs Node.js on the PATH.
+
+```bash
+evolab evolve tiny-tetris -g 40 --workers 3
+```
+
 ## Used by
 
 - [kerfplan](https://github.com/LeonardoPizzoquero/kerfplan): cutting plans for small shops. Its
@@ -189,6 +218,8 @@ Problems coming next, each with a real-world payoff:
 - [brseek](https://github.com/LeonardoPizzoquero/brseek): keyword search for Brazilian Portuguese. Its
   0.1 failed the final test. The winner of 60 generations on `ptbr-retrieval` passed on two unseen
   collections, and a rewrite with its five simplest ideas passed on two others (brseek 0.2).
+- [dejalog](https://github.com/LeonardoPizzoquero/dejalog): a compressor for logs and JSON, in Rust. In 60
+  generations the mean ratio on parts of logs that the loop never saw went from 74.6 to 96.6.
 
 ## Contributing
 

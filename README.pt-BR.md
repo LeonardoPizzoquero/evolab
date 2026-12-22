@@ -60,9 +60,10 @@ evolab validate 7      # holdout escondido, só para humanos
 ## Loop automático
 
 O `evolab evolve` roda o loop inteiro sozinho, usando um agente de programação
-de linha de comando como mutador. A cada geração ele sorteia pais do arquivo,
-pede ao agente um candidato novo (alternando entre *refinar*, *explorar*,
-*combinar* e *simplificar*), avalia no dev e guarda com a linhagem.
+de linha de comando como mutador. A cada geração ele escolhe pais do arquivo,
+pede ao agente um candidato novo (*refinar*, *explorar*, *combinar* ou
+*simplificar*), avalia no dev e guarda com a linhagem. Tudo sai do arquivo, então
+uma rodada interrompida continua quando você a inicia de novo.
 
 ```bash
 evolab evolve log-compression --model sonnet -g 50 --workers 3 --max-minutes 60
@@ -82,6 +83,26 @@ evolab validate 42        # você decide o que passa pelo holdout escondido
 - `--focus "..."` acrescenta um objetivo a todos os prompts, por exemplo
   `--focus "reduzir ligações erradas sem perder revocação"`.
 - O holdout nunca é usado: validar os vencedores continua sendo decisão humana.
+
+### Para não ficar preso
+
+Uma população única logo descende de uma só ideia boa e passa a apenas polir essa ideia. Desde a 0.6, o
+`evolve`:
+
+- mantém **três famílias** separadas (`--families`). Uma em cada quatro gerações de uma família recebe o
+  melhor candidato das outras, para combinar;
+- dá um **recomeço** à família que passa cinco gerações sem recorde (`--patience`): ela volta ao baseline,
+  recebe o pedido de um desenho diferente e só compete consigo mesma até travar também;
+- pede uma **nota-alvo** nas gerações ambiciosas, para que pequenos ajustes não pareçam suficientes;
+- **aprende** quais tipos de mudança trazem recordes naquela rodada e os pede mais vezes;
+- mostra o **tamanho do código** quando o problema declara um limite (`max_code_kb`).
+
+As ideias vêm das sete rodadas longas por trás dos projetos abaixo e do texto
+[Swarm Scaling Laws](https://www.paradigm.xyz/writing/swarm-scaling-laws), da Paradigm. **No nosso teste, elas
+não fizeram diferença mensurável**: no `log-compression`, com três rodadas de 36 gerações de cada lado, a
+média das melhores notas de dev foi 24,99 com elas e 24,95 com a 0.5, e a busca nova venceu dois dos três
+pares. Pela regra escrita antes do teste, isso bastou para virar o padrão, mas na prática é um empate.
+`--families 1` com um `--patience` grande mantém uma população só.
 
 ## Veja acontecer
 
@@ -115,6 +136,15 @@ ela recarrega sozinha a cada 10 segundos.
 Isso é um quebra-molas, não uma barreira de segurança. Agentes não confiáveis
 devem rodar em container.
 
+## Outro problema para testar: `tiny-tetris`
+
+Um jogador de Tetris em até 4.000 bytes de JavaScript, sem ver a próxima peça. Quatro linhas de uma vez
+valem 30 vezes uma linha só, então jogar com cautela rende pouco. Precisa do Node.js no PATH.
+
+```bash
+evolab evolve tiny-tetris -g 40 --workers 3
+```
+
 ## Quem usa
 
 - [kerfplan](https://github.com/LeonardoPizzoquero/kerfplan): planos de corte para pequenas indústrias,
@@ -134,6 +164,8 @@ devem rodar em container.
 - [brseek](https://github.com/LeonardoPizzoquero/brseek): busca por palavras em português. A 0.1 não
   passou no teste final. O vencedor de 60 gerações no problema `ptbr-retrieval` passou em duas bases
   inéditas, e uma reescrita com as suas cinco ideias mais simples passou em outras duas (brseek 0.2).
+- [dejalog](https://github.com/LeonardoPizzoquero/dejalog): compressor de logs e JSON, em Rust. Em 60
+  gerações, a taxa média em partes de logs que o loop nunca viu foi de 74,6 para 96,6.
 
 ## Contribuindo
 

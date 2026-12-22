@@ -5,7 +5,8 @@ A problem is a directory containing:
     problem.toml   metadata (name, title, direction, timeout_s, summary, and an
                    optional `context` list of reference files, relative to the
                    problem folder, that `evolab evolve` shows to the agent, and
-                   an optional `language` for the candidates, python by default)
+                   an optional `language` for the candidates, python by default,
+                   and optional `max_code_kb` and `best_possible` (score), told to the agent)
     README.md      the full statement shown to agents
     evaluator.py   defines evaluate(candidate_path, data_dir, split, workdir) -> dict
     baseline.py    a valid reference candidate (baseline.rs for rust, and so on)
@@ -52,6 +53,8 @@ class Problem:
     path: Path
     context_files: tuple[str, ...] = ()
     language: str = "python"  # what candidates are written in; the evaluator builds and runs them
+    max_code_kb: float | None = None  # shown with the size of the parents; the evaluator enforces it
+    best_possible: float | None = None  # for example, 1.0 for an accuracy
 
     @property
     def candidate_file(self) -> str:
@@ -115,6 +118,7 @@ def _load(path: Path) -> Problem:
     language = meta.get("language", "python")
     if language not in EXTENSIONS:
         raise ValueError(f"{path}: language must be one of {', '.join(EXTENSIONS)}")
+    limits = {key: float(meta[key]) for key in ("max_code_kb", "best_possible") if key in meta}
     return Problem(
         name=meta["name"],
         title=meta.get("title", meta["name"]),
@@ -124,6 +128,8 @@ def _load(path: Path) -> Problem:
         path=path.resolve(),
         context_files=tuple(meta.get("context", ())),
         language=language,
+        max_code_kb=limits.get("max_code_kb"),
+        best_possible=limits.get("best_possible"),
     )
 
 

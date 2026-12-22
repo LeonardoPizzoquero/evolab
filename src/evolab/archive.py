@@ -32,7 +32,9 @@ CREATE TABLE IF NOT EXISTS candidates (
     holdout     REAL,
     author      TEXT NOT NULL,
     note        TEXT NOT NULL,
-    created_at  REAL NOT NULL
+    created_at  REAL NOT NULL,
+    kind        TEXT NOT NULL DEFAULT '',
+    branch      INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_problem_score ON candidates(problem, valid, score);
 CREATE INDEX IF NOT EXISTS idx_hash ON candidates(problem, code_hash);
@@ -53,6 +55,8 @@ class Candidate:
     author: str
     note: str
     created_at: float
+    kind: str = ""  # what `evolve` asked for; empty for other candidates
+    branch: int = 0  # see evolab.search
 
     def summary(self) -> dict[str, Any]:
         """Everything except the code (for listings)."""
@@ -79,6 +83,15 @@ class Archive:
         self.db = sqlite3.connect(self.path, timeout=60)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        self._add_missing_columns()
+
+    def _add_missing_columns(self) -> None:
+        """Archives made before 0.6 have no families."""
+        have = {row["name"] for row in self.db.execute("PRAGMA table_info(candidates)")}
+        for name, kind in (("kind", "TEXT NOT NULL DEFAULT ''"), ("branch", "INTEGER NOT NULL DEFAULT 0")):
+            if name not in have:
+                self.db.execute(f"ALTER TABLE candidates ADD COLUMN {name} {kind}")
+        self.db.commit()
 
     def close(self) -> None:
         self.db.close()
@@ -97,6 +110,8 @@ class Archive:
             author=r["author"],
             note=r["note"],
             created_at=r["created_at"],
+            kind=r["kind"],
+            branch=r["branch"],
         )
 
     def get(self, cid: int) -> Candidate:
@@ -112,6 +127,9 @@ class Archive:
         parent_id: int | None = None,
         author: str = "unknown",
         note: str = "",
+        *,
+        kind: str = "",
+        branch: int = 0,
     ) -> tuple[Candidate, bool]:
         """Evaluate on dev and store. Returns (candidate, was_cached)."""
         h = _hash(code)
@@ -124,7 +142,7 @@ class Archive:
         res: EvalResult = evaluate(problem, code, "dev")
         cur = self.db.execute(
             "INSERT INTO candidates (problem,parent_id,code,code_hash,valid,score,metrics,"
-            "feedback,holdout,author,note,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            "feedback,holdout,author,note,created_at,kind,branch) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 problem.name,
                 parent_id,
@@ -138,6 +156,8 @@ class Archive:
                 author,
                 note,
                 time.time(),
+                kind,
+                branch,
             ),
         )
         self.db.commit()

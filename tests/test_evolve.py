@@ -57,7 +57,7 @@ def test_prompt_has_statement_parents_feedback_and_format(toy_problem: Problem) 
     archive = Archive()
     parent, _ = archive.submit(toy_problem, toy_problem.baseline_code, None, "baseline", "baseline")
     bad, _ = archive.submit(toy_problem, "x = 1\n", parent.id, "t", "broken")
-    prompt = build_prompt(toy_problem, [parent], MUTATIONS[0], archive.stats(toy_problem), [bad])
+    prompt = build_prompt(toy_problem, [parent], "refine", archive.stats(toy_problem), [bad])
     assert "Define f(x)." in prompt  # statement
     assert "f(3) = 3" in prompt  # parent feedback
     assert "def f(x):" in prompt  # parent code
@@ -79,13 +79,13 @@ def test_focus_reaches_every_prompt(toy_problem: Problem) -> None:
     assert len(prompts) == 2
     assert all("## Focus of this run\n\nKeep f tiny." in p for p in prompts)
     archive = Archive()
-    plain = build_prompt(toy_problem, archive.top(toy_problem, 1), MUTATIONS[0], archive.stats(toy_problem))
+    plain = build_prompt(toy_problem, archive.top(toy_problem, 1), "refine", archive.stats(toy_problem))
     assert "Focus of this run" not in plain
 
 
 def test_evolve_climbs_and_records_lineage(toy_problem: Problem) -> None:
     seen = []
-    gens = evolve(toy_problem, config(4), agent=climbing_agent, on_generation=seen.append)
+    gens = evolve(toy_problem, config(4, families=1), agent=climbing_agent, on_generation=seen.append)
     assert [g.index for g in gens] == [0, 1, 2, 3]
     assert len(seen) == 4
     assert [g.score for g in gens] == [4, 5, 6, 7]
@@ -104,7 +104,8 @@ def test_evolve_parallel_workers(toy_problem: Problem) -> None:
     gens = evolve(toy_problem, config(6, workers=3), agent=climbing_agent)
     assert len(gens) == 6
     assert all(g.valid for g in gens)
-    assert {g.mutation for g in gens} == {name for name, _ in MUTATIONS}
+    assert {g.mutation for g in gens} <= set(MUTATIONS)
+    assert {g.branch for g in gens} == {0, 1, 2}  # one branch per family
 
 
 def test_evolve_survives_bad_agents(toy_problem: Problem) -> None:

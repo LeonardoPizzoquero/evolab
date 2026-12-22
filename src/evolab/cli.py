@@ -156,6 +156,8 @@ def cmd_evolve(args: argparse.Namespace) -> int:
         seed=args.seed,
         author=args.author,
         focus=args.focus,
+        families=args.families,
+        patience=args.patience,
     )
 
     done = 0
@@ -253,6 +255,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--agent",
         default="claude",
         help="preset name (claude) or a command that reads the prompt on stdin and prints the reply",
+    )
+    p.add_argument(
+        "--families",
+        type=int,
+        default=3,
+        help="groups that evolve apart and rarely share their best (default: 3)",
+    )
+    p.add_argument(
+        "--patience",
+        type=int,
+        default=5,
+        help="generations of a family without a new best before it starts again (default: 5)",
     )
     p.add_argument("--model", default=None, help="appended as --model to the agent command (e.g. sonnet)")
     p.add_argument("-g", "--generations", type=int, default=10)

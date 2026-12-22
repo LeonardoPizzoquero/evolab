@@ -1,6 +1,6 @@
 [project]
 name = "evolab"
-version = "0.5.0"
+version = "0.6.0"
 description = "An algorithm-evolution arena where any AI agent is the mutator: problems ship with tamper-resistant evaluators, exposed via CLI and MCP."
 readme = "README.md"
 license = "MIT"
