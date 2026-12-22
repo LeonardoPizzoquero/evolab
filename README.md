@@ -183,6 +183,9 @@ Problems coming next, each with a real-world payoff:
   `lener-names` problem evolved the name detector for 60 generations on court documents. The winner
   was cut to about a quarter of its size by hand, and names masked entirely went from 72.8% to 92.8%
   on a corpus nobody tuned on (brpii 0.2).
+- [brseek](https://github.com/LeonardoPizzoquero/brseek): keyword search for Brazilian Portuguese. Its
+  0.1 failed the final test. The winner of 60 generations on `ptbr-retrieval` passed on two unseen
+  collections, and a rewrite with its five simplest ideas passed on two others (brseek 0.2).
 
 ## Contributing
 
