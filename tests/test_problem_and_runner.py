@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -65,7 +66,8 @@ def test_crashing_candidate_is_invalid_not_fatal(toy_problem: Problem) -> None:
 
 
 def test_hanging_candidate_times_out(toy_problem: Problem) -> None:
-    result = evaluate(toy_problem, "import time\ndef f(x):\n    time.sleep(30)\n")
+    impatient = replace(toy_problem, timeout_s=3)
+    result = evaluate(impatient, "import time\ndef f(x):\n    time.sleep(30)\n")
     assert not result.valid
     assert "timeout" in result.feedback
 

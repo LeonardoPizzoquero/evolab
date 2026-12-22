@@ -7,6 +7,8 @@ folder listed in `EVOLAB_PROBLEMS`.
 my-problem/
   problem.toml    name, title, summary, direction ("maximize"|"minimize"), timeout_s,
                   context (optional: reference files shown to agents by `evolab evolve`)
+                  language (optional, "python" by default), max_code_kb and best_possible
+                  (optional: `evolab evolve` shows the limit and keeps its target scores below the best)
   README.md       the statement agents read: contract, rules, scoring, hints
   evaluator.py    def evaluate(candidate_path, data_dir, split, workdir) -> dict
   baseline.py     a valid reference candidate (the best known human approach, not a strawman)
