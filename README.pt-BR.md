@@ -128,6 +128,9 @@ devem rodar em container.
   problema `lener-names` evoluiu o detector de nomes por 60 gerações com processos judiciais. A versão
   vencedora foi reduzida à mão a cerca de um quarto do tamanho, e os nomes mascarados por inteiro foram
   de 72,8% para 92,8% numa base que nunca entrou no ajuste (brpii 0.2).
+- [brseek](https://github.com/LeonardoPizzoquero/brseek): busca por palavras em português. A 0.1 não
+  passou no teste final. O vencedor de 60 gerações no problema `ptbr-retrieval` passou em duas bases
+  inéditas, e uma reescrita com as suas cinco ideias mais simples passou em outras duas (brseek 0.2).
 
 ## Contribuindo
 
