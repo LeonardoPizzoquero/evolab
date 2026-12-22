@@ -1,15 +1,14 @@
 """Autonomous evolution loop: an external coding agent is the mutator.
 
 The agent is any command that reads a prompt on stdin and prints its reply on
-stdout (for example ``claude -p``). Each generation, evolab samples parents from
-the archive, asks the agent for a new candidate, evaluates it on the dev split
-and stores it with its lineage. The holdout split is never touched here: a
+stdout (for example ``claude -p``). Each generation, evolab picks parents from
+the archive (see `evolab.search`), asks the agent for a new candidate, evaluates
+it on the dev split and stores it with its lineage. The holdout split is never touched here: a
 human validates the winners afterwards with ``evolab validate``.
 """
 
 from __future__ import annotations
 
-import random
 import re
 import shlex
 import shutil
@@ -23,33 +22,27 @@ from typing import Any
 
 from evolab.archive import Archive, Candidate
 from evolab.problem import Problem
+from evolab.search import RETHINK, Plan, SearchConfig, plan_generation, record_notes
 
 AGENT_PRESETS: dict[str, list[str]] = {
     # Headless Claude Code with every tool disabled: it only reads the prompt and answers.
     "claude": ["claude", "-p", "--tools", "", "--no-session-persistence"],
 }
 
-MUTATIONS: tuple[tuple[str, str], ...] = (
-    (
-        "refine",
-        "Make one focused improvement to the best parent. Use its feedback to pick the error "
-        "category worth attacking, and change as little else as possible.",
-    ),
-    (
-        "explore",
-        "Try an idea the parents do not use yet (a different signal, blocking strategy, "
-        "data structure or decision rule). Keep what already works; the new idea must be the change.",
-    ),
-    (
-        "combine",
-        "Combine the strongest ideas of the parents into a single candidate that should beat each of them.",
-    ),
-    (
-        "simplify",
-        "Make the best parent simpler or faster without lowering its score: remove rules that do not "
-        "pay for themselves, merge duplicated logic, tighten loops.",
-    ),
-)
+MUTATIONS: dict[str, str] = {
+    "refine": "Make one focused improvement to the best parent. Use its feedback to pick the error "
+    "category worth attacking, and change as little else as possible.",
+    "explore": "Try an idea the parents do not use yet (a different signal, data structure, "
+    "representation or decision rule). Keep what already works; the new idea must be the change.",
+    "combine": "Combine the strongest ideas of the parents into a single candidate that should beat "
+    "each of them.",
+    "simplify": "Make the best parent simpler or faster without lowering its score: remove rules that do "
+    "not pay for themselves, merge duplicated logic, tighten loops.",
+    "rethink": "The search is stuck around one design. Start over from the reference candidate below with "
+    "a different core idea, the one you believe has the highest ceiling, even if a first version "
+    "scores less than the best so far. Write it as a base that others can improve: clear parts, "
+    "no fine tuning.",
+}
 
 MAX_FEEDBACK_CHARS = 1500
 MAX_FAILURE_CHARS = 300
@@ -72,6 +65,8 @@ class EvolveConfig:
     seed: int = 0
     author: str = "evolve"
     focus: str = ""
+    families: int = 3
+    patience: int = 5
 
 
 @dataclass
@@ -79,6 +74,7 @@ class Generation:
     index: int
     mutation: str
     parent_ids: list[int]
+    branch: int = 0
     candidate_id: int | None = None
     valid: bool = False
     score: float | None = None
@@ -105,29 +101,36 @@ def _clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit] + "\n[... truncated]"
 
 
-def _describe(candidate: Candidate, label: str, language: str) -> str:
+def _describe(candidate: Candidate, label: str, problem: Problem) -> str:
+    size = f"{len(candidate.code.encode()) / 1000:.1f} KB"
+    limit = f" of at most {problem.max_code_kb:g} KB" if problem.max_code_kb else ""
     return (
-        f"### {label}: candidate #{candidate.id}, dev score {candidate.score}\n"
+        f"### {label}: candidate #{candidate.id}, dev score {candidate.score}, {size}{limit}\n"
         f"Note: {candidate.note or '-'}\n\n"
         f"Feedback:\n```\n{_clip(candidate.feedback, MAX_FEEDBACK_CHARS)}\n```\n\n"
-        f"Code:\n```{language}\n{candidate.code.rstrip()}\n```\n"
+        f"Code:\n```{problem.language}\n{candidate.code.rstrip()}\n```\n"
     )
 
 
 def build_prompt(
     problem: Problem,
     parents: Sequence[Candidate],
-    mutation: tuple[str, str],
+    mutation: str,
     stats: dict[str, int],
     failures: Sequence[Candidate] = (),
     *,
     focus: str = "",
+    target: float | None = None,
+    best: float | None = None,
+    avoid: Sequence[str] = (),
 ) -> str:
     """The full instruction sent to the agent for one generation."""
+    first = "Reference" if mutation == RETHINK else "Best"
     goal = "higher" if problem.direction == "maximize" else "lower"
     parts = [
         f"You are the mutation operator of an evolutionary search on the problem `{problem.name}`. "
-        f"Write ONE new candidate program whose dev score is {goal} than the parents'.",
+        "Write ONE new candidate program"
+        + ("." if mutation == RETHINK else f" whose dev score is {goal} than the parents'."),
         f"## Problem statement\n\n{problem.statement.strip()}",
         *(
             f"## Reference: `{name}`\n\n```{problem.language}\n{text.rstrip()}\n```"
@@ -136,17 +139,22 @@ def build_prompt(
         f"## Archive\n\n{stats['submitted']} candidates submitted, {stats['valid']} valid.",
         "## Parents\n\n"
         + "\n".join(
-            _describe(p, "Best" if i == 0 else f"Parent {i + 1}", problem.language)
-            for i, p in enumerate(parents)
+            _describe(p, first if i == 0 else f"Parent {i + 1}", problem) for i, p in enumerate(parents)
         ),
     ]
     if failures:
         lines = [f"- #{f.id}: {_clip(f.feedback, MAX_FAILURE_CHARS)}" for f in failures]
         parts.append("## Recent invalid candidates (avoid these mistakes)\n\n" + "\n".join(lines))
+    if avoid:
+        ideas = "\n".join(f"- {_clip(note, MAX_FAILURE_CHARS)}" for note in avoid)
+        parts.append(f"## Ideas of the current design (choose something else)\n\n{ideas}")
     if focus:
         parts.append(f"## Focus of this run\n\n{focus.strip()}")
-    name, instruction = mutation
-    parts.append(f"## This generation: {name}\n\n{instruction}")
+    task = MUTATIONS[mutation]
+    if target is not None:
+        task += f" The best score so far in the whole search is {best:.6g}. "
+        task += f"Aim for {target:.6g}: that takes a new idea, not an adjustment."
+    parts.append(f"## This generation: {mutation}\n\n{task}")
     parts.append(
         "## Answer format\n\n"
         f"Reply with the complete candidate file in a single ```{problem.language} code block, followed by "
@@ -200,26 +208,36 @@ def _one_generation(
     archive_path: Path,
     config: EvolveConfig,
     index: int,
+    *,
+    plan: Plan,
     agent: AgentFn,
 ) -> Generation:
     started = time.monotonic()
     archive = Archive(archive_path)  # one SQLite connection per thread
-    rng = random.Random(config.seed * 1_000_003 + index)
-    mutation = MUTATIONS[index % len(MUTATIONS)]
-    parents = archive.sample_parents(problem, config.parents, seed=rng.randrange(2**31))
-    gen = Generation(index=index, mutation=mutation[0], parent_ids=[p.id for p in parents])
+    parents = plan.parents
+    gen = Generation(index, plan.kind, [p.id for p in parents], plan.branch)
     try:
+        leader = archive.top(problem, 1)
         prompt = build_prompt(
             problem,
             parents,
-            mutation,
+            plan.kind,
             archive.stats(problem),
             archive.recent_failures(problem, 3),
             focus=config.focus,
+            target=plan.target,
+            best=leader[0].score if leader else None,
+            avoid=record_notes(problem, archive.history(problem)) if plan.kind == RETHINK else (),
         )
         code, note = extract_candidate(agent(prompt))
         candidate, cached = archive.submit(
-            problem, code, parents[0].id if parents else None, config.author, f"[{mutation[0]}] {note}"
+            problem,
+            code,
+            parents[0].id if parents else None,
+            config.author,
+            f"[{plan.kind}] {note}",
+            kind=plan.kind,
+            branch=plan.branch,
         )
         gen.candidate_id = candidate.id
         gen.valid = candidate.valid
@@ -255,6 +273,14 @@ def evolve(
     seed_archive.close()
 
     command = list(config.agent)
+    search = SearchConfig(config.families, config.patience, config.parents)
+
+    def next_plan(index: int) -> Plan:
+        archive = Archive(path)
+        try:
+            return plan_generation(problem, archive.history(problem), search, index, config.seed)
+        finally:
+            archive.close()
 
     def default_agent(prompt: str) -> str:
         return run_agent(command, prompt, config.agent_timeout_s)
@@ -268,7 +294,12 @@ def evolve(
         while next_index < config.generations or running:
             out_of_time = deadline is not None and time.monotonic() >= deadline
             while not out_of_time and next_index < config.generations and len(running) < config.workers:
-                running.add(pool.submit(_one_generation, problem, path, config, next_index, call_agent))
+                plan = next_plan(next_index)
+                running.add(
+                    pool.submit(
+                        _one_generation, problem, path, config, next_index, plan=plan, agent=call_agent
+                    )
+                )
                 next_index += 1
             if not running:
                 break
