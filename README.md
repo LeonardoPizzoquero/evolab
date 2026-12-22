@@ -115,6 +115,9 @@ evolab validate 42        # you decide what survives the hidden holdout
 - The prompt holds the statement, the parents' code, scores and feedback, recent
   failures, and the reference files a problem declares in `problem.toml`
   (`context = [...]`), such as the library candidates may import.
+- Candidates are Python by default. `language = "rust"` in `problem.toml` (or `c`, `cpp`, `go`,
+  `javascript`, `typescript`) changes the prompts and the candidate file; the evaluator builds and
+  runs it, and has to keep it contained.
 - The holdout is never touched: validating winners stays a human decision.
 - `--focus "..."` adds a goal to every prompt, e.g. `--focus "cut false merges; recall may not drop"`.
 - `--json` prints one JSON line per generation, then a summary.

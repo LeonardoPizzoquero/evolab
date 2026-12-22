@@ -53,7 +53,7 @@ MUTATIONS: tuple[tuple[str, str], ...] = (
 
 MAX_FEEDBACK_CHARS = 1500
 MAX_FAILURE_CHARS = 300
-CODE_BLOCK = re.compile(r"```(?:python|py)?[ \t]*\r?\n(.*?)```", re.DOTALL)
+CODE_BLOCK = re.compile(r"```[a-z+]*[ \t]*\r?\n(.*?)```", re.DOTALL)
 NOTE_LINE = re.compile(r"^NOTE:\s*(.+)$", re.MULTILINE)
 
 
@@ -105,12 +105,12 @@ def _clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit] + "\n[... truncated]"
 
 
-def _describe(candidate: Candidate, label: str) -> str:
+def _describe(candidate: Candidate, label: str, language: str) -> str:
     return (
         f"### {label}: candidate #{candidate.id}, dev score {candidate.score}\n"
         f"Note: {candidate.note or '-'}\n\n"
         f"Feedback:\n```\n{_clip(candidate.feedback, MAX_FEEDBACK_CHARS)}\n```\n\n"
-        f"Code:\n```python\n{candidate.code.rstrip()}\n```\n"
+        f"Code:\n```{language}\n{candidate.code.rstrip()}\n```\n"
     )
 
 
@@ -130,12 +130,15 @@ def build_prompt(
         f"Write ONE new candidate program whose dev score is {goal} than the parents'.",
         f"## Problem statement\n\n{problem.statement.strip()}",
         *(
-            f"## Reference: `{name}`\n\n```python\n{text.rstrip()}\n```"
+            f"## Reference: `{name}`\n\n```{problem.language}\n{text.rstrip()}\n```"
             for name, text in problem.context.items()
         ),
         f"## Archive\n\n{stats['submitted']} candidates submitted, {stats['valid']} valid.",
         "## Parents\n\n"
-        + "\n".join(_describe(p, "Best" if i == 0 else f"Parent {i + 1}") for i, p in enumerate(parents)),
+        + "\n".join(
+            _describe(p, "Best" if i == 0 else f"Parent {i + 1}", problem.language)
+            for i, p in enumerate(parents)
+        ),
     ]
     if failures:
         lines = [f"- #{f.id}: {_clip(f.feedback, MAX_FAILURE_CHARS)}" for f in failures]
@@ -146,8 +149,8 @@ def build_prompt(
     parts.append(f"## This generation: {name}\n\n{instruction}")
     parts.append(
         "## Answer format\n\n"
-        "Reply with the complete candidate file in a single ```python code block, followed by one line "
-        "`NOTE: <what you changed, under 100 characters>`. Do not use tools; do not explain further."
+        f"Reply with the complete candidate file in a single ```{problem.language} code block, followed by "
+        "one line `NOTE: <what you changed, under 100 characters>`. Do not use tools; do not explain further."
     )
     return "\n\n".join(parts) + "\n"
 
@@ -156,7 +159,7 @@ def extract_candidate(reply: str) -> tuple[str, str]:
     """Return (code, note) from the agent's reply. The last code block wins."""
     blocks = CODE_BLOCK.findall(reply)
     if not blocks:
-        raise AgentError("reply has no ```python code block")
+        raise AgentError("reply has no code block")
     code = blocks[-1].strip() + "\n"
     notes = NOTE_LINE.findall(reply)
     note = notes[-1].strip()[:200] if notes else ""

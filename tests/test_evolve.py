@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from evolab import Problem, cli
+from evolab import Problem, cli, find_problem
 from evolab.archive import Archive
 from evolab.cli import main
 from evolab.evolve import (
@@ -43,7 +43,7 @@ def test_extract_candidate_takes_last_block_and_note() -> None:
 
 
 def test_extract_candidate_without_code_fails() -> None:
-    with pytest.raises(AgentError, match="no ```python"):
+    with pytest.raises(AgentError, match="no code block"):
         extract_candidate("I would change the threshold.")
 
 
@@ -110,7 +110,7 @@ def test_evolve_parallel_workers(toy_problem: Problem) -> None:
 def test_evolve_survives_bad_agents(toy_problem: Problem) -> None:
     replies = iter(["no code here", "```python\nx = 1\n```", "```python\ndef f(x):\n    return x\n```"])
     gens = evolve(toy_problem, config(3), agent=lambda _prompt: next(replies))
-    assert "no ```python" in gens[0].error
+    assert "no code block" in gens[0].error
     assert gens[1].valid is False
     assert "missing f(x)" in Archive().get(gens[1].candidate_id or 0).feedback
     assert gens[2].cached  # identical to the baseline
@@ -220,3 +220,32 @@ def test_cli_evolve_survives_a_console_that_cannot_encode_the_note(
     assert main(["evolve", "toy", "--agent", command, "-g", "1"]) == 0
     console.flush()
     assert "x \\u2192 10" in raw.getvalue().decode("cp1252")
+
+
+def test_problems_can_ask_for_another_language(toy_problem: Problem) -> None:
+    toml = toy_problem.path / "problem.toml"
+    toml.write_text(toml.read_text() + 'language = "rust"\n')
+    (toy_problem.path / "baseline.rs").write_text("fn f(x: i64) -> i64 { x }\n")
+    (toy_problem.path / "evaluator.py").write_text(
+        "def evaluate(candidate_path, data_dir, split, workdir):\n"
+        "    ok = candidate_path.endswith('candidate.rs')\n"
+        "    return {'valid': ok, 'score': float(len(open(candidate_path).read()))}\n"
+    )
+    seen: list[str] = []
+
+    def agent(prompt: str) -> str:
+        seen.append(prompt)
+        return "```rust\nfn f(x: i64) -> i64 { x + 1 + 1 }\n```\nNOTE: add"
+
+    (gen,) = evolve(find_problem("toy"), config(1), agent=agent)
+    assert gen.valid
+    assert gen.is_best
+    assert "```rust\nfn f(x: i64) -> i64 { x }" in seen[0]
+    assert "single ```rust code block" in seen[0]
+
+
+def test_unknown_language_is_rejected(toy_problem: Problem) -> None:
+    toml = toy_problem.path / "problem.toml"
+    toml.write_text(toml.read_text() + 'language = "cobol"\n')
+    with pytest.raises(ValueError, match="language must be one of"):
+        find_problem("toy")

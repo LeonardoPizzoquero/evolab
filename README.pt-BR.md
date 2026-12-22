@@ -76,6 +76,9 @@ evolab validate 42        # você decide o que passa pelo holdout escondido
 - O prompt traz o enunciado, o código, as notas e o feedback dos pais, as falhas
   recentes e os arquivos de referência que o problema declara em `problem.toml`
   (`context = [...]`).
+- Os candidatos são em Python por padrão. `language = "rust"` no `problem.toml` (ou `c`, `cpp`,
+  `go`, `javascript`, `typescript`) muda os prompts e o arquivo do candidato; quem compila,
+  executa e isola o programa é o avaliador.
 - `--focus "..."` acrescenta um objetivo a todos os prompts, por exemplo
   `--focus "reduzir ligações erradas sem perder revocação"`.
 - O holdout nunca é usado: validar os vencedores continua sendo decisão humana.

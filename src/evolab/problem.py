@@ -4,10 +4,11 @@ A problem is a directory containing:
 
     problem.toml   metadata (name, title, direction, timeout_s, summary, and an
                    optional `context` list of reference files, relative to the
-                   problem folder, that `evolab evolve` shows to the agent)
+                   problem folder, that `evolab evolve` shows to the agent, and
+                   an optional `language` for the candidates, python by default)
     README.md      the full statement shown to agents
     evaluator.py   defines evaluate(candidate_path, data_dir, split, workdir) -> dict
-    baseline.py    a valid reference candidate
+    baseline.py    a valid reference candidate (baseline.rs for rust, and so on)
     prepare.py     optional; defines prepare(data_dir) to build the instances
 
 Problems are found in the built-in `evolab/problems` folder and in every folder
@@ -25,6 +26,15 @@ from pathlib import Path
 
 BUILTIN_DIR = Path(__file__).parent / "problems"
 SPLITS = ("dev", "holdout")
+EXTENSIONS = {
+    "python": "py",
+    "rust": "rs",
+    "c": "c",
+    "cpp": "cpp",
+    "go": "go",
+    "javascript": "js",
+    "typescript": "ts",
+}
 
 
 def home() -> Path:
@@ -41,6 +51,11 @@ class Problem:
     timeout_s: float
     path: Path
     context_files: tuple[str, ...] = ()
+    language: str = "python"  # what candidates are written in; the evaluator builds and runs them
+
+    @property
+    def candidate_file(self) -> str:
+        return f"candidate.{EXTENSIONS[self.language]}"
 
     @property
     def statement(self) -> str:
@@ -53,7 +68,7 @@ class Problem:
 
     @property
     def baseline_code(self) -> str:
-        return (self.path / "baseline.py").read_text(encoding="utf-8")
+        return (self.path / f"baseline.{EXTENSIONS[self.language]}").read_text(encoding="utf-8")
 
     @property
     def data_dir(self) -> Path:
@@ -97,6 +112,9 @@ def _load(path: Path) -> Problem:
     direction = meta.get("direction", "maximize")
     if direction not in ("maximize", "minimize"):
         raise ValueError(f"{path}: direction must be maximize or minimize")
+    language = meta.get("language", "python")
+    if language not in EXTENSIONS:
+        raise ValueError(f"{path}: language must be one of {', '.join(EXTENSIONS)}")
     return Problem(
         name=meta["name"],
         title=meta.get("title", meta["name"]),
@@ -105,6 +123,7 @@ def _load(path: Path) -> Problem:
         timeout_s=float(meta.get("timeout_s", 120)),
         path=path.resolve(),
         context_files=tuple(meta.get("context", ())),
+        language=language,
     )
 
 
