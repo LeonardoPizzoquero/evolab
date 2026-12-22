@@ -1,5 +1,6 @@
 """The game problem: honest players score, and nothing else gets through."""
 
+import re
 import shutil
 
 import pytest
@@ -47,3 +48,10 @@ def test_a_player_cannot_change_the_rules() -> None:
     )
     result = evaluate(problem, cheat)
     assert not result.valid or result.score == honest.score
+
+
+def test_every_split_of_tiny_tetris_fits_in_the_time_limit() -> None:
+    source = (find_problem("tiny-tetris").path / "evaluator.py").read_text(encoding="utf-8")
+    limits = [int(n) for n in re.findall(r'"(?:dev|holdout)": (\d+)', source)]
+    assert len(limits) == 2
+    assert find_problem("tiny-tetris").timeout_s > max(limits)

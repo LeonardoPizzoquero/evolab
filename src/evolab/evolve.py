@@ -22,7 +22,7 @@ from typing import Any
 
 from evolab.archive import Archive, Candidate
 from evolab.problem import Problem
-from evolab.search import RETHINK, Plan, SearchConfig, plan_generation, record_notes
+from evolab.search import COMBINE, RETHINK, Plan, SearchConfig, plan_generation, record_notes
 
 AGENT_PRESETS: dict[str, list[str]] = {
     # Headless Claude Code with every tool disabled: it only reads the prompt and answers.
@@ -46,6 +46,7 @@ MUTATIONS: dict[str, str] = {
 
 MAX_FEEDBACK_CHARS = 1500
 MAX_FAILURE_CHARS = 300
+SIZE_MARGIN = 0.9  # share of the size limit that agents are asked to use; they cannot count bytes exactly
 CODE_BLOCK = re.compile(r"```[a-z+]*[ \t]*\r?\n(.*?)```", re.DOTALL)
 NOTE_LINE = re.compile(r"^NOTE:\s*(.+)$", re.MULTILINE)
 
@@ -112,6 +113,24 @@ def _describe(candidate: Candidate, label: str, problem: Problem) -> str:
     )
 
 
+def _size_task(problem: Problem, parents: Sequence[Candidate], mutation: str) -> str:
+    """What to do about the size limit. Without it, most combined candidates go over the limit."""
+    limit = problem.max_code_kb
+    if not limit:
+        return ""
+    text = (
+        f" A candidate over {limit:g} KB is refused without a score, so aim at {limit * SIZE_MARGIN:.3g} KB: "
+        "when you add something, remove what pays least."
+    )
+    total = sum(len(p.code.encode()) for p in parents) / 1000
+    if mutation == COMBINE and total > limit:
+        text += (
+            f" The parents have {total:.1f} KB together and cannot be merged whole: start from the best one "
+            "and bring over the one idea of the others that is worth most."
+        )
+    return text
+
+
 def build_prompt(
     problem: Problem,
     parents: Sequence[Candidate],
@@ -154,6 +173,7 @@ def build_prompt(
     if target is not None:
         task += f" The best score so far in the whole search is {best:.6g}. "
         task += f"Aim for {target:.6g}: that takes a new idea, not an adjustment."
+    task += _size_task(problem, parents, mutation)
     parts.append(f"## This generation: {mutation}\n\n{task}")
     parts.append(
         "## Answer format\n\n"

@@ -201,3 +201,14 @@ def test_all_kinds_have_instructions() -> None:
     from evolab.evolve import MUTATIONS
 
     assert set(MUTATIONS) == {*KINDS, "rethink"}
+
+
+def test_combining_parents_that_do_not_fit_together(toy_problem: Problem) -> None:
+    big = replace(BASELINE, code="x = 1\n" * 500)  # 3 KB
+    problem = replace(toy_problem, max_code_kb=4.0)
+    stats = {"submitted": 2, "valid": 2}
+    combined = build_prompt(problem, [big, big], "combine", stats)
+    assert "over 4 KB is refused without a score, so aim at 3.6 KB" in combined
+    assert "The parents have 6.0 KB together" in combined
+    assert "together" not in build_prompt(problem, [big, big], "refine", stats).split("## This generation")[1]
+    assert "refused without a score" not in build_prompt(toy_problem, [big, big], "combine", stats)

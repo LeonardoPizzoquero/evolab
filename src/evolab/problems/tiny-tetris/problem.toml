@@ -2,7 +2,7 @@ name = "tiny-tetris"
 title = "A Tetris player in 4 KB of JavaScript"
 summary = "Write choose(rows, piece) in at most 4 KB. Score = mean points per game of 500 pieces, where four lines at once are worth 30 times a single line. No preview of the next piece. Needs Node.js."
 direction = "maximize"
-timeout_s = 300
+timeout_s = 3100
 language = "javascript"
 max_code_kb = 4
 best_possible = 60000
