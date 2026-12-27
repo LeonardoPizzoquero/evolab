@@ -28,11 +28,11 @@ mpl.rcParams.update(
 )
 
 NAMES = {
-    "codec": ("Log compressor, Python", "Compressor de logs, Python"),
+    "codec": ("Logs, in Python", "Logs, em Python"),
     "meteors": ("Weak meteor showers", "Chuvas de meteoros fracas"),
-    "logs": ("Log compressor, Rust", "Compressor de logs, Rust"),
-    "roworder": ("Order of table rows", "Ordem das linhas de tabelas"),
-    "planets": ("Planets in star light", "Planetas na luz das estrelas"),
+    "logs": ("Logs, in Rust", "Logs, em Rust"),
+    "roworder": ("Order of table rows", "Ordem de linhas em tabelas"),
+    "planets": ("Planets in star light", "Planetas em outras estrelas"),
     "address": ("Brazilian addresses", "Endereços brasileiros"),
     "tse": ("Same person or not", "É a mesma pessoa?"),
     "tetris": ("Tetris player", "Jogador de Tetris"),
@@ -41,27 +41,30 @@ NAMES = {
 }
 WORDS = {
     "steps": (
-        "Did each new record also help on data the AI never saw?",
-        "Cada novo recorde também ajudou em dados que a IA nunca viu?",
+        "New records on unseen data",
+        "Novos recordes em dados nunca vistos",
     ),
-    "steps2": ("New records of each problem, 230 in all", "Novos recordes de cada problema, 230 no total"),
+    "steps2": (
+        "What each of the 230 records did to the real result",
+        "O que cada um dos 230 fez com o resultado real",
+    ),
     "rise": ("improved", "melhorou"),
     "same": ("no change", "não mudou"),
     "fall": ("got worse", "piorou"),
     "halves": (
-        "Early records are safer than late ones",
-        "Os primeiros recordes são mais seguros que os últimos",
+        "Early records are safer",
+        "Os primeiros recordes são mais seguros",
     ),
     "halves2": (
-        "Share of new records that also improved on unseen data",
-        "Parte dos novos recordes que também melhorou nos dados nunca vistos",
+        "Share that also improved on unseen data",
+        "Parte que também melhorou em dados nunca vistos",
     ),
-    "first": ("first half of the run", "primeira metade da rodada"),
+    "first": ("first half", "primeira metade"),
     "second": ("second half", "segunda metade"),
-    "runs": ("Invented examples lead to worse algorithms", "Exemplos inventados levam a algoritmos piores"),
+    "runs": ("Real examples lead to better algorithms", "Exemplos reais geram algoritmos melhores"),
     "runs2": (
-        "Error left on real data, one dot per run. Lower is better",
-        "Erro que sobra em dados reais, um ponto por rodada. Menor é melhor",
+        "Error on real data, one dot per run",
+        "Erro em dados reais, um ponto por rodada",
     ),
     "invented": ("invented\nexamples", "exemplos\ninventados"),
     "real": ("real\nexamples", "exemplos\nreais"),
@@ -95,8 +98,8 @@ def draw_steps(groups: dict, lang: int) -> None:
         m = [x for c in chains for x in moves(c)]
         counts[name] = (sum(x > 0 for x in m), sum(x == 0 for x in m), sum(x < 0 for x in m))
     order = sorted(counts, key=lambda n: counts[n][0] / sum(counts[n]))
-    fig, ax = plt.subplots(figsize=(9.6, 6.2))
-    fig.subplots_adjust(left=0.29, right=0.95, top=0.77, bottom=0.05)
+    fig, ax = plt.subplots(figsize=(6.6, 6.4))
+    fig.subplots_adjust(left=0.4, right=0.96, top=0.77, bottom=0.05)
     for y, name in enumerate(order):
         left, total = 0.0, sum(counts[name])
         for count, colour, ink in zip(counts[name], (BLUE, GREY, ORANGE), ("white", INK, INK), strict=True):
@@ -120,8 +123,8 @@ def draw_steps(groups: dict, lang: int) -> None:
 def draw_halves(groups: dict, lang: int) -> None:
     pairs = {n: np.mean([halves(c) for c in chains], axis=0) * 100 for n, chains in groups.items()}
     order = sorted(pairs, key=lambda n: (pairs[n][1], pairs[n][0]))
-    fig, ax = plt.subplots(figsize=(9.6, 6.2))
-    fig.subplots_adjust(left=0.29, right=0.95, top=0.77, bottom=0.1)
+    fig, ax = plt.subplots(figsize=(6.6, 6.4))
+    fig.subplots_adjust(left=0.4, right=0.96, top=0.77, bottom=0.1)
     for y, name in enumerate(order):
         first, second = pairs[name]
         ax.plot([first, second], [y, y], color=GREY, linewidth=2, zorder=1)
@@ -154,8 +157,8 @@ def draw_halves(groups: dict, lang: int) -> None:
 
 
 def draw_runs(runs: list[dict[str, str]], lang: int) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 5.4))
-    fig.subplots_adjust(left=0.09, right=0.97, top=0.71, bottom=0.14, wspace=0.28)
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 5.4))
+    fig.subplots_adjust(left=0.1, right=0.99, top=0.71, bottom=0.14, wspace=0.3)
     comma = (lambda t: t.replace(".", ",")) if lang else (lambda t: t)
     for ax, task, top, digits in zip(axes, ("same-person", "person-names"), (1.0, 12), (2, 1), strict=True):
         for x, (kind, colour) in enumerate((("invented", ORANGE), ("real", BLUE))):
@@ -170,8 +173,8 @@ def draw_runs(runs: list[dict[str, str]], lang: int) -> None:
             )
             mean = statistics.mean(error)
             ax.plot([x - 0.24, x + 0.24], [mean, mean], color=INK, linewidth=2, zorder=2)
-            ax.text(x + 0.28, mean, comma(f"{mean:.{digits}f}%"), va="center", fontsize=13, fontweight="bold")
-        ax.set(xlim=(-0.5, 1.7), ylim=(0, top))
+            ax.text(x + 0.27, mean, comma(f"{mean:.{digits}f}%"), va="center", fontsize=13, fontweight="bold")
+        ax.set(xlim=(-0.45, 1.85), ylim=(0, top))
         ax.set_xticks([0, 1], [WORDS["invented"][lang], WORDS["real"][lang]])
         ax.tick_params(axis="x", colors=INK, length=0)
         ax.tick_params(axis="y", colors=SOFT, length=0)
