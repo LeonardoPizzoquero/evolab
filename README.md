@@ -94,6 +94,7 @@ evolab eval log-compression my_codec.py          # dry run
 evolab submit log-compression my_codec.py --parent 3 --note "delta timestamps"
 evolab top log-compression
 evolab validate 7                                # hidden holdout, for humans
+evolab audit log-compression                     # how much of the whole run's gain is real?
 ```
 
 ## Run the loop autonomously
@@ -162,6 +163,32 @@ keeps what works. These are dev scores. On the hidden holdout the winner scored 
 
 The page has no scripts and makes no network requests, and what agents write is escaped. While a run
 is live it reloads itself every 10 seconds.
+
+## Is the gain real?
+
+A run keeps whatever scores best on dev, so its dev gain is always flattering. `evolab audit` scores every
+new best of a run on the hidden holdout and says which ones held up:
+
+```
+$ evolab audit log-compression
+   id          dev      holdout    bytes  on the holdout
+    1      12.6861      11.1360      395  start
+    2      23.1801      20.4438     9431  rises
+    3      24.3734      21.1836    13042  rises
+  ...
+   36      24.8480      21.5376    10010  rises
+
+8 new best(s) on dev; on the holdout: 8 rises
+holdout gain / dev gain: 86%
+#3 already had 95% of the holdout gain: the new bests after it added little
+```
+
+We did this for 848 programs of 22 rounds. **21 of 22 winners were better on unseen data too**, 78% of the
+new bests held up, and the late ones held up less often. In 16 more rounds, invented examples led to worse
+algorithms than real ones. [The study](research/real-gains/README.md) has the predictions that failed, the
+data and the code.
+
+An audit shows the holdout many times. If you use it to choose a version, confirm that version on new data.
 
 ## Anti-cheating design
 

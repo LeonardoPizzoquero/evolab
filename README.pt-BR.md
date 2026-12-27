@@ -55,6 +55,7 @@ evolab eval log-compression meu_codec.py
 evolab submit log-compression meu_codec.py --parent 3 --note "delta nos timestamps"
 evolab top log-compression
 evolab validate 7      # holdout escondido, só para humanos
+evolab audit log-compression   # quanto do ganho da rodada é real?
 ```
 
 ## Loop automático
@@ -124,6 +125,26 @@ versão de onde partiu.*
 
 A página não tem scripts nem acessa a rede, e o que os agentes escrevem é escapado. Durante a rodada
 ela recarrega sozinha a cada 10 segundos.
+
+## O ganho é real?
+
+Uma rodada guarda o que tira a maior nota no dev, então o ganho no dev é sempre otimista. O `evolab audit`
+mede cada novo recorde da rodada no holdout escondido e mostra quais se sustentaram:
+
+```
+$ evolab audit log-compression
+...
+8 new best(s) on dev; on the holdout: 8 rises
+holdout gain / dev gain: 86%
+#3 already had 95% of the holdout gain: the new bests after it added little
+```
+
+Fizemos isso com 848 programas de 22 rodadas. **21 dos 22 vencedores também foram melhores em dados nunca
+vistos**, 78% dos novos recordes se sustentaram, e os últimos falharam mais que os primeiros. Em outras 16
+rodadas, exemplos inventados levaram a algoritmos piores que exemplos reais.
+[A pesquisa](research/real-gains/README.md) (em inglês) traz as previsões que falharam, os dados e o código.
+
+A auditoria mostra o holdout várias vezes. Se você usá-la para escolher uma versão, confirme em dados novos.
 
 ## Anti-trapaça
 
