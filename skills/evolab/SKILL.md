@@ -29,7 +29,8 @@ to produce many *different* good ideas, not to polish one.
 
 The user's budget of iterations is reached, or 8 consecutive submissions brought
 no improvement. Then summarize the winning ideas and suggest that the user run
-`evolab validate <id>` on the best candidate.
+`evolab validate <id>` on the best candidate. `evolab audit <problem>` checks the whole run
+instead, one holdout score per new best; run it only when the person asks, because it spends the holdout.
 
 ## Many generations without supervision
 

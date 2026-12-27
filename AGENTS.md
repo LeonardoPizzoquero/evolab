@@ -45,10 +45,12 @@ CI runs lint and types on Python 3.13, and tests on Linux and Windows with Pytho
 | `src/evolab/evolve.py` | autonomous loop: prompt building, agent command, candidate extraction, parallel generations |
 | `src/evolab/search.py` | what each generation works on: families, fresh starts, target score, kinds of change; derived from the archive |
 | `src/evolab/report.py` | the visual report: self-contained HTML page and SVG chart, no scripts or network; agent notes are escaped |
+| `src/evolab/audit.py` | scores the chain of new bests on the holdout: how much of a run's gain is real |
 | `src/evolab/cli.py` | CLI; every command supports `--json` |
 | `src/evolab/mcp_server.py` | MCP tools (MCP Python SDK v2, `MCPServer`, structured output) |
 | `src/evolab/problems/<name>/` | built-in problems: `problem.toml`, `README.md`, `evaluator.py`, `baseline.py`, `prepare.py` |
 | `examples/<problem>/` | notable candidates, referenced from the README results table |
+| `research/real-gains/` | the study behind `audit`: predictions, open data, analysis and charts (not part of the package) |
 | `docs/writing-a-problem.md` | evaluator contract and anti-cheating checklist |
 | `tests/` | `conftest.py` provides an isolated `EVOLAB_HOME` per test and a fast `toy_problem` |
 

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from evolab.archive import Archive
+from evolab.audit import ENOUGH, FAILS, FALLS, RISES, SAME, Audit, audit
 from evolab.evolve import EvolveConfig, Generation, evolve, resolve_agent
 from evolab.problem import Problem, find_problem, list_problems
 from evolab.report import REFRESH_S, LiveStatus, report_data, write_report
@@ -97,6 +98,40 @@ def cmd_validate(args: argparse.Namespace) -> int:
     result = archive.validate_holdout(problem, args.id)
     _emit(args, result.to_dict(), f"holdout: valid={result.valid} score={result.score}\n{result.feedback}")
     return 0 if result.valid else 1
+
+
+def _audit_text(found: Audit) -> str:
+    rows = [f"{'id':>5} {'dev':>12} {'holdout':>12} {'bytes':>8}  on the holdout"]
+    for step in found.steps:
+        holdout = "-" if step.holdout is None else f"{step.holdout:.4f}"
+        rows.append(f"{step.id:>5} {step.dev:>12.4f} {holdout:>12} {step.size:>8}  {step.verdict or 'start'}")
+    moves = len(found.steps) - 1
+    if moves:
+        counts = ", ".join(f"{found.count(v)} {v}" for v in (RISES, SAME, FALLS, FAILS) if found.count(v))
+        rows += ["", f"{moves} new best(s) on dev; on the holdout: {counts}"]
+    if found.kept is not None:
+        rows.append(f"holdout gain / dev gain: {found.kept:.0%}")
+    if early := found.early_enough:
+        rows.append(
+            f"#{early.id} already had {ENOUGH:.0%} of the holdout gain: the new bests after it added little"
+        )
+    rows.append("If you choose a version by its holdout score, this holdout is spent: confirm on new data.")
+    return "\n".join(rows)
+
+
+def cmd_audit(args: argparse.Namespace) -> int:
+    problem = find_problem(args.problem)
+    archive = Archive()
+
+    def progress(done: int, total: int) -> None:
+        print(f"holdout {done}/{total}", file=sys.stderr, flush=True)
+
+    try:
+        found = audit(problem, archive, on_step=progress)
+    finally:
+        archive.close()
+    _emit(args, found.to_dict(), _audit_text(found))
+    return 0
 
 
 def _refresh_report(
@@ -249,6 +284,9 @@ def build_parser() -> argparse.ArgumentParser:
     command("get", cmd_get, "print a candidate's code").add_argument("id", type=int)
     validate = command("validate", cmd_validate, "score a stored candidate on the hidden holdout split")
     validate.add_argument("id", type=int)
+    command(
+        "audit", cmd_audit, "score every new best of a run on the holdout: how much of the gain is real?"
+    ).add_argument("problem")
     p = command("evolve", cmd_evolve, "run the loop autonomously, with a coding agent as the mutator")
     p.add_argument("problem")
     p.add_argument(

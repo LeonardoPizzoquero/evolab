@@ -1,6 +1,6 @@
 [project]
 name = "evolab"
-version = "0.6.1"
+version = "0.7.0"
 description = "An algorithm-evolution arena where any AI agent is the mutator: problems ship with tamper-resistant evaluators, exposed via CLI and MCP."
 readme = "README.md"
 license = "MIT"
@@ -40,6 +40,7 @@ ignore = ["PLR2004", "PLR0913"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["PLC0415"]
+"research/*" = ["E501", "PLC0415"]
 "src/evolab/problems/*/prepare.py" = ["E501"]  # realistic log templates and user agents
 
 [tool.mypy]
