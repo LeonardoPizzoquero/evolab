@@ -67,7 +67,7 @@ Use `evolab audit <problem>` to repeat the first part on your own run.
 |---|---|
 | `versions.csv` | every version: round, parent, dev score, closed score, size |
 | `new-runs.csv` | the 16 rounds of part 2 |
-| `versions/*.jsonl.gz` | code and notes of 12 rounds. The code of the others stays private because it was written against records and texts about real people |
+| `versions/*.jsonl.gz` | code and notes of 12 rounds. The code of the others is left out because it was written against records, texts or logs that cannot be redistributed |
 | `analyse.py`, `charts.py` | repeat every number and chart: `python analyse.py --images` |
 
 ## Related work
